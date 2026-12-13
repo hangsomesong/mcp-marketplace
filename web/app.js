@@ -8,12 +8,24 @@ const paths=[
 'M12 22Q4 14 4 10a8 8 0 1 1 16 0q0 4-8 12 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
 'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',
 'M3 6h18v15H3z M8 6V3h8v3M3 11q9 5 18 0M12 12v4',
-'M2 20h20M5 16v-4m6 4V9m6 7V6M3 8l6-4 4 1 7-3']
-const colors=['','#ff8656','#6dacff','#c690ff','#62d6c2','#73d793','#b1a2ff','#f2b963','#ef89a9']
+'M2 20h20M5 16v-4m6 4V9m6 7V6M3 8l6-4 4 1 7-3',
+'M2 5h12v12H2z M14 9h4l4 5v3h-8 M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+'M4 3v6q3 4 6 0V3M7 3v18M19 21V3q-6 4-5 11h5',
+'M3 5v15m18 0v-7H3m0 4h18M6 13V8h5v5m2 0V8h6l2 5',
+'M2 11l10-9 10 9M5 9v12h14V9M10 21v-7h4v7',
+'M2 9l10-6 10 6-10 6zM6 12v5q6 5 12 0v-5m4-3v8',
+'M3 21l2-6L18 2l4 4-13 13zM15 5l4 4M4 21h17',
+'M3 4h18v16H3zM10 8l6 4-6 4z',
+'M6 18h12a4 4 0 1 0 0-8A7 7 0 0 0 5 9a5 5 0 0 0 1 9Z',
+'M3 10h5l12-6v16L8 14H3zM8 14l2 7H6l-2-7',
+'M2 5h12M8 2v3M5 8l7 7M12 5Q10 13 3 16M12 21l5-12 5 12M14 17h6']
+const colors=['','#ff8656','#6dacff','#c690ff','#62d6c2','#73d793','#b1a2ff','#f2b963','#ef89a9','#e7b366','#ff9777','#7acbeb','#af97fe','#78ddad','#ff9db5','#bb93ff','#95b4ff','#ffc472','#65d6cc']
 function icon(i,size=19){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[i]}"/></svg>`}
 function esc(v){return String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')}
 function opts(list){return list.map(x=>`<option>${esc(x)}</option>`).join('')}
 const usd=n=>n?'$'+(n/1000).toFixed(3):'免费'
+let page=1, lastFilter='',marketScroll=0
+const size=12
 let cfg,services,cats,category=0,timer,selected,accessConfig=null
 const price=x=>x.base==null?'—':usd(x.base)
 const rate=x=>x.rate_bps?(x.rate_bps/100)+'%':'—'
@@ -29,8 +41,13 @@ async function post(path,data){
 }
 function scope(){
  const items=services.filter(x=>selected.has(x.id))
- $('#picked').textContent='已选 '+items.length+'　↓'
- $('#scope').innerHTML=items.map(x=>`<button data-pick="${x.id}">${esc(x.name)}　×</button>`).join('')||'<span>请先从市场选择要接入的服务。</span>'
+ $('#picked').textContent='已选 '+items.length+'　→'
+ $('#accessCount').textContent='接入的服务 · '+items.length
+ const saved=new Set(cfg.scope||[])
+ const pending=services.filter(x=>saved.has(x.id)&&!selected.has(x.id))
+ $('#scope').innerHTML=items.map(x=>entry(x,saved.has(x.id)?'已接入':'待授权','移除')).join('')+
+   pending.map(x=>entry(x,'待移除','恢复')).join('')||'<div class="empty">还没有接入服务。<a class="accent" href="#market">去市场选择 →</a></div>'
+ $('.controls').hidden=!items.length&&!pending.length
  const exists=cfg.scope!==null, changed=!exists||cfg.scope.length!==items.length||cfg.scope.some(id=>!selected.has(id))
  $('#grant').disabled=!exists&&!items.length||exists&&!changed
  $('#grant').textContent=exists?(changed?'保存授权':'授权已保存'):'生成统一配置'
@@ -62,16 +79,18 @@ async function init(){
  $('#rotate').onclick=()=>grant(true)
  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(accessConfig);toast('私密配置已复制，请勿分享')}catch{$('#secret').open=true}}
  $('#search').oninput=render
- $('#cost').onchange=$('#sort').onchange=$('#local').onchange=render
+ $('#cost').onchange=$('#sort').onchange=render
  $('#reset').onclick=reset;$('#sell').onclick=sell
  document.addEventListener('keydown',e=>{
-   if(e.key==='/'&&!$('#modal').open&&document.activeElement!==$('#search')){e.preventDefault();$('#search').focus()}
+   if(!$('#market').hidden&&e.key==='/'&&!$('#modal').open&&document.activeElement!==$('#search')){e.preventDefault();$('#search').focus()}
  })
  document.addEventListener('click',e=>{
    const b=e.target.closest('button')
    if(!b)return
    const {cat,view:id,pick,reset:clear}=b.dataset
+   if(b.dataset.page){page=Number(b.dataset.page);render();$('.catalog').scrollIntoView({block:'start'})}
    if(cat!==undefined){category=Number(cat);render();$('#cats .active').scrollIntoView({block:'nearest',inline:'nearest'})}
+   if(b.dataset.add)sell()
    if(id)view(id)
    if(b.dataset.chat)view(b.dataset.chat,'chat')
    if(pick){
@@ -82,16 +101,32 @@ async function init(){
    if(clear)reset()
  })
  render()
- if(location.hash==='#access')$('#access').scrollIntoView()
+ window.addEventListener('hashchange',route);route()
 }
 // ready
 
 
+function entry(x,status,action){
+ const c=colors[cats.indexOf(x.category)]
+ return `<div class="item row"><button class="identity text" data-view="${x.id}"><span class="seal" style="--c:${c}">${esc([...x.name][0])}</span><span class="company"><strong>${esc(x.name)}</strong><small>${esc(x.category)} · ${esc(x.id)}</small></span></button><span class="tariff">${price(x)} / 次${x.rate_bps?' · 成交 '+rate(x):''}</span><span class="state ${status.startsWith('待')?'dirty':''}">${status}</span>${action?`<button class="text" data-pick="${x.id}">${action}</button>`:''}</div>`
+}
+function route(){
+ const dest=['#listings','#access'].includes(location.hash)?location.hash:'#market'
+ if(!$('#market').hidden&&dest!=='#market')marketScroll=window.scrollY
+ document.querySelectorAll('main>section').forEach(s=>s.hidden='#'+s.id!==dest)
+ document.querySelectorAll('#sections a').forEach(a=>{
+   if(a.getAttribute('href')===dest)a.setAttribute('aria-current','page')
+   else a.removeAttribute('aria-current')
+ })
+ $('#secret').open=false
+ window.scrollTo(0,dest==='#market'?marketScroll:0)
+ if(dest==='#market'&&typeof paint==='function')paint()
+}
 function render(){
  $('#summary').textContent=services.length+' 家提供商 · '+(cats.length-1)+' 个分类 · 一个 Token 统一接入'
  $('#cats').innerHTML=cats.map((name,i)=>`<button class="${i===category?'active':''}" data-cat="${i}">${icon(i)}${name}<small>${services.filter(x=>!i||x.category===name).length}</small></button>`).join('')
  const term=$('#search').value.trim().toLowerCase()
- const data=services.filter(x=>(!category||x.category===cats[category])&&(!$('#local').checked||x.local)&&
+ const data=services.filter(x=>(!category||x.category===cats[category])&&
  [true,x.base!=null,!!x.rate_bps,x.base===0][$('#cost').selectedIndex]&&
  [x.name,x.id,x.tags,x.description,x.category].join(' ').toLowerCase().includes(term))
  const order=$('#sort').selectedIndex
@@ -99,10 +134,18 @@ function render(){
    const key=['','base','rate_bps','p50_ms','success','calls','rating'][order]
    data.sort((a,b)=>a[key]==null?Number(b[key]!=null):b[key]==null?-1:(a[key]-b[key])*(order<4?1:-1))
  }
+ const filter=JSON.stringify([term,category,order,$('#cost').selectedIndex])
+ if(filter!==lastFilter){page=1;lastFilter=filter}
+ const total=Math.ceil(data.length/size)
+ page=Math.max(1,Math.min(page,total))
+ $('#pages').innerHTML=total<2?'':`<button data-page="${page-1}" ${page===1?'disabled':''}>上一页</button><span>${page} / ${total}</span><button data-page="${page+1}" ${page===total?'disabled':''}>下一页</button>`
  $('#count').textContent=data.length+' 家提供商'
+ const mine=services.filter(x=>x.local)
+ $('#listedCount').textContent='上架的服务 · '+mine.length
+ $('#mine').innerHTML=mine.map(x=>entry(x,'已上架')).join('')||'<div class="empty">还没有上架服务。<button class="text accent" data-add="1">上架第一个服务 →</button></div>'
  const cols=['Without Pay','Pay','响应 P50','成功率','调用量']
  const head=`<div class="provider headings"><span>提供商 / 买家评分</span>${cols.map(c=>'<span>'+c+'</span>').join('')}<span>操作</span></div>`
- $('#results').innerHTML=data.length?head+data.map(x=>{
+ $('#results').innerHTML=data.length?head+data.slice((page-1)*size,page*size).map(x=>{
    const i=cats.indexOf(x.category),on=selected.has(x.id)
    const metrics=[price(x)+(x.base?' / 次':''),rate(x),speed(x),success(x),volume(x)]
    return `<div class="provider">
@@ -114,7 +157,7 @@ function render(){
  scope()
 }
 function reset(){
- category=0;$('#local').checked=false;$('#cost').selectedIndex=$('#sort').selectedIndex=0;$('#search').value='';render()
+ category=0;page=1;$('#cost').selectedIndex=$('#sort').selectedIndex=0;$('#search').value='';render()
 }
 function modal(content){
  $('#body').innerHTML=content
@@ -218,7 +261,7 @@ function chat(d){
  }
 }
 function sell(){
- modal(`<h2>上架提供商</h2><p>每个分类下，一个提供商只需一行报价。</p>
+ modal(`<h2>上架服务</h2><p>每个分类下，一个提供商只需一行报价。</p>
  <form id="listing"><div class="inputs two">
  <label>提供商名称<input required maxlength="32" name="name"></label>
  <label>分类<select name="category">${opts(cats.slice(1))}</select></label>
@@ -233,7 +276,7 @@ function sell(){
    data.base=Math.round(Number(data.base)*1000);data.rate_bps=data.rate_bps?Math.round(Number(data.rate_bps)*100):null
    try{
      await post('/publish',data);await reloadCatalog()
-     $('#modal').close();reset();window.scrollTo(0,0);toast('已上架 '+data.name)
+     $('#modal').close();reset();marketScroll=0;$('#listedCount').scrollIntoView({block:'nearest'});toast('已上架 '+data.name)
    }catch(err){if($('#message'))$('#message').textContent=err.message}
  }
 }

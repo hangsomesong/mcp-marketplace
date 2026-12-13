@@ -23,10 +23,17 @@ class Market(unittest.TestCase):
     def usage(self):
         return tool('task_usage',{'task_id':'run'},self.token)
     def test_market(self):
-        self.assertEqual(len(engine.listings()),24)
-        self.assertEqual(len(engine.CATEGORIES),8)
+        self.assertEqual(len(engine.listings()),108)
+        self.assertEqual(len(engine.CATEGORIES),18)
         self.assertEqual(len(tool('list_services',{},self.token)['services']),3)
         self.assertEqual(len(tool('list_services',dict(keyword='购票'),self.token)['services']),1)
+    def test_catalog_coverage(self):
+        self.assertEqual(len({x['id'] for x in engine.SEEDS}),108)
+        self.assertEqual(len({x['name'] for x in engine.SEEDS}),108)
+        self.assertEqual(sum(bool(x['rate_bps']) for x in engine.SEEDS),57)
+        for category in engine.CATEGORIES:
+            self.assertEqual(sum(x['category']==category for x in engine.SEEDS),6)
+        self.assertFalse(any(x.get('local') for x in engine.SEEDS))
     def test_token(self):
         with self.assertRaises(ValueError):tool('list_services',{})
         with self.assertRaises(ValueError):self.invoke(service_id='repo')
@@ -111,6 +118,12 @@ class Market(unittest.TestCase):
                 with urlopen(base) as r:
                     html=r.read().decode()
                     self.assertNotIn('验证与激励',html)
+                    self.assertNotIn('仅看我的上架',html)
+                    self.assertNotIn('长程任务如何计费',html)
+                    for label in ['我的上架','我的接入','上架指南','接入指南']:
+                        self.assertIn(label,html)
+                    self.assertIn('id="listings" class="personal" hidden',html)
+                    self.assertIn('id="access" class="personal" hidden',html)
                     self.assertNotIn('接入指南',html.split('</header>')[0])
                 with urlopen(base+'config') as r:
                     config=json.load(r)
