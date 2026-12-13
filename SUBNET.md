@@ -1,6 +1,6 @@
 # MCP Marketplace｜预算约束下的多工具执行子网
 
-Build a Subnet · Ideathon 方案　　团队成员：________
+Build a Subnet · Ideathon 方案　　团队成员：宋志华
 
 **一句话定位**　让多名执行者竞争完成同一项工具任务，按可核验的正确结果和工具成本分配权重。
 
