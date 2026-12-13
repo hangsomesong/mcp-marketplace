@@ -4,6 +4,7 @@ from pathlib import Path
 from hashlib import sha256
 
 MINERS = json.loads((Path(__file__).parent/'data/providers.json').read_text())
+REFERENCE = json.loads((Path(__file__).parent/'data/reference.json').read_text())
 FIELDS = 'sku title color cotton price moq days logo stock'.split()
 DEFAULT = dict(quantity=500, max_price=40, days=20, cotton=100, color='白色',
                logo=True, strategy='综合最优', fault='正常')
@@ -48,7 +49,7 @@ def miner(m,q):
 
 def validate(m,q):
     items,age=miner(m,q)
-    ref={p['sku']:p for p in catalog(m,q)}
+    ref={p['sku']:p for p in catalog({'items':REFERENCE[str(m['uid'])]},q)}
     seen=set()
     bad=[]
     for p in items:
@@ -78,10 +79,16 @@ def search(params):
             raise ValueError('参数无效 '+k)
     nodes=sorted([validate(m,q) for m in MINERS],key=lambda n:-n['route'])
     total=sum(n['score'] for n in nodes)
+    # Largest remainder method keeps the pool exactly at 10,000 hundredths.
+    units=[round(n['score']*100) for n in nodes]
+    pool=sum(units)
+    portions=[divmod(u*10000,pool) if pool else (0,0) for u in units]
+    priority=sorted(range(len(nodes)),key=lambda i:(-portions[i][1],nodes[i]['uid']))
+    bonus=set(priority[:10000-sum(x[0] for x in portions)]) if pool else set()
     offers=[]
-    for n in nodes:
+    for i,n in enumerate(nodes):
         n['weight']=round(n['score']/total,8) if total else 0
-        n['reward']=round(n['weight']*100,2)
+        n['reward']=(portions[i][0]+int(i in bonus))/100
         n['service']=n['fee']*.8 if n['score'] and n==nodes[0] else 0
         if n['score']:
             offers.extend(dict(p,uid=n['uid'],name=n['name'],city=n['city'],total=p['unit']*q['quantity'])

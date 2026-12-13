@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MCP Marketplace · 跨境采购子网</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css">
+<header><div class="wrap row"><a class="brand row" href="#home"><img src="mark.svg" width="35">MCP Marketplace</a>
+<nav class="row"><a href="#home">网络概览</a><a href="#source">采购工作台</a><a href="#verify">验证与激励</a><a href="#tools">MCP 接入</a></nav><span class="status"><i></i> 本地模拟网</span></div></header>
+<main class="wrap" id="home">
+<section class="hero">
+<canvas id="art" aria-hidden="true"></canvas>
+<div class="intro"><small>BITTENSOR &nbsp; / &nbsp; BUILD A SUBNET</small>
+<h1>让 AI 找到<br>可信的<span>中国货源</span></h1>
+<p>一个 MCP 入口，连接多个供应商。矿工竞争报价，验证者核对结果，按服务质量分配奖励。</p>
+<div class="row"><a class="btn" href="#source">开始采购 <b>↗</b></a><a class="btn ghost" href="#verify">查看激励机制</a></div></div>
+</section>
+<div id="stats" class="panel"></div>
+<section id="source"><div class="heading"><h2>采购工作台</h2><small>01 / SOURCING</small></div>
+<div class="work"><form class="panel" id="form"><div class="row spread"><h3>男士衬衫</h3><button type="reset" class="link">重置条件 ↺</button></div>
+<div id="fields"></div><label class="row"><input type="checkbox" name="logo" checked> 定制 Logo，计入单价</label>
+<button class="btn" id="go">运行采购任务 <b>→</b></button></form>
+<div class="panel" id="results" aria-live="polite"></div></div></section>
+<section id="verify"><div class="heading"><h2>验证与激励</h2><small>02 / VALIDATOR</small></div>
+<div class="panel"><div class="row spread"><h3>矿工竞争结果</h3><label>UID 01 故障模拟　<select id="fault"></select></label></div>
+<div id="audit"></div>
+<details><summary>查看评分公式与分配规则</summary><p>真实性门控 G 检查重复 SKU、参考价差异、超过 24 小时的报价和离线状态。门控失败或没有匹配商品时，本轮得分为 0。</p>
+<code>Q = G × (0.40 A + 0.25 P + 0.15 F + 0.10 U + 0.10 T)</code>
+<p>A 为目录字段准确率，P 为满足全部条件的商品占比，F 按 24 小时线性衰减，U 为样例可用率，T 按 1500 ms 线性衰减。综合路由按质量 55%、调用费优势 25%、速度 20% 排序。</p>
+<p>首选节点分得调用费的 80%，平台保留 20%。验证者按 Q 占比分配本轮 100 模拟积分，无合格节点时不分配。重复查询只重算预览，不累计积分。权重尚未提交到 Bittensor。</p></details>
+</div></section>
+<section id="tools"><div class="heading"><h2>MCP 接入</h2><small>03 / DEVELOPER</small></div><div class="panel work"><div><h3>在本机连接 Agent</h3><p>将配置合并到支持 stdio 的客户端。服务以 Python 子进程运行，使用本地样例数据。</p><button class="btn ghost" id="copy">复制配置</button></div><div><pre id="config"></pre><div id="list"></div></div></div></section>
+<footer> MCP Marketplace　 /　 Build a Subnet　 ·　 本地机制原型，所有商品、服务指标与奖励均为模拟数据。</footer>
+</main>
+<dialog><form method="dialog"><button class="close" aria-label="关闭">×</button></form><div id="detail"></div></dialog><div id="toast" role="status"></div>
+<script src="network.js"></script><script src="app.js"></script></html>
