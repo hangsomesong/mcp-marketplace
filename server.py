@@ -1,7 +1,8 @@
 """Run the Chinese UI over loopback, or launch as an MCP stdio subprocess."""
 import secrets,json,sys,os,webbrowser,threading
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from pathlib import Path
+from http.cookies import SimpleCookie
+from engine import digest,catalog,market_call,review
 from engine import SCHEMA,TOOLS,tool,publish,ROOT,issue,current_scope,describe,listings,authorize,database
 
 SESSION=secrets.token_urlsafe(24)
@@ -33,11 +34,19 @@ def rpc(msg,token):
     return dict(**resp,result=res)
 
 class UI(BaseHTTPRequestHandler):
+    def buyer(self):
+        cookie=SimpleCookie(self.headers.get('Cookie','')).get('market_buyer')
+        if cookie and len(cookie.value)==64: return digest(cookie.value)
+        if not hasattr(self,'new_cookie'): self.new_cookie=secrets.token_hex(32)
+        return digest(self.new_cookie)
+
     def reply(self,body,mime='application/json',status=200):
         self.send_response(status)
         self.send_header('Content-Type',mime+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
         self.send_header('Content-Length',str(len(body)))
+        if hasattr(self,'new_cookie'):
+            self.send_header('Set-Cookie','market_buyer='+self.new_cookie+'; HttpOnly; Path=/; SameSite=Strict; Max-Age=31536000')
         self.end_headers()
         self.wfile.write(body)
     def send(self,data,status=200):
@@ -51,14 +60,14 @@ class UI(BaseHTTPRequestHandler):
         path=self.path.split('?')[0]
         if path=='/config':
             return self.send(dict(schema=SCHEMA,scope=current_scope(),session=SESSION,
-                                  services=[describe(x) for x in listings()]))
+                                  services=catalog(self.buyer())))
         name='index.html' if path=='/' else path[1:]
         if name not in ('index.html','style.css','app.js','network.js','mark.svg'):
             return self.send_error(404)
         self.reply((ROOT/'web'/name).read_bytes(),{'html':'text/html','css':'text/css','js':'text/javascript','svg':'image/svg+xml'}[name.split('.')[-1]])
     def do_POST(self):
         if not self.local(): return self.send_error(403)
-        if self.path not in ('/call','/publish','/grant') or self.headers.get_content_type()!='application/json':
+        if self.path not in ('/call','/publish','/grant','/buy','/review') or self.headers.get_content_type()!='application/json':
             return self.send_error(400)
         try:
             n=int(self.headers.get('Content-Length',0))
@@ -74,8 +83,10 @@ class UI(BaseHTTPRequestHandler):
                 return self.send(tool(p.get('name'),p.get('arguments',{}),token))
             if self.headers.get('X-Market-Session')!=SESSION:
                 return self.send(dict(error='会话过期，请刷新页面'),403)
+            if self.path=='/buy': return self.send(market_call(self.buyer(),p))
+            if self.path=='/review': return self.send(review(self.buyer(),p))
             if self.path=='/publish': return self.send(publish(p))
-            token=issue(p.get('services'),p.get('update') is True)
+            token=issue(p.get('services'),p.get('update') is True,self.buyer())
             if not token: return self.send({'updated':True})
             return self.send({'mcpServers':{'mcp-marketplace':{
                 'command':sys.executable,'args':[str(ROOT/'server.py'),'--stdio'],

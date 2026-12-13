@@ -15,8 +15,11 @@ function esc(v){return String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 function opts(list){return list.map(x=>`<option>${esc(x)}</option>`).join('')}
 const usd=n=>n?'$'+(n/1000).toFixed(3):'免费'
 let cfg,services,cats,category=0,timer,selected,accessConfig=null
-const price=x=>x.billing==='order'?(x.base/100)+'%':usd(x.base)
-const basis=x=>x.billing==='order'?'成交抽佣':'按次查询'
+const price=x=>x.base==null?'—':usd(x.base)
+const rate=x=>x.rate_bps?(x.rate_bps/100)+'%':'—'
+const speed=x=>x.p50_ms?x.p50_ms+' ms':'—'
+const success=x=>x.success!=null?x.success.toFixed(2)+'%':'—'
+const volume=x=>x.calls?x.calls.toLocaleString('en-US'):'—'
 function toast(msg){$('#toast').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2600)}
 async function post(path,data){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Market-Session':cfg.session},body:JSON.stringify(data)})
@@ -33,81 +36,7 @@ function scope(){
  $('#grant').textContent=exists?(changed?'保存授权':'授权已保存'):'生成统一配置'
  $('#rotate').hidden=!exists||changed||!items.length
  $('#copy').hidden=$('#secret').hidden=!accessConfig||changed
- $('#example').textContent=JSON.stringify({name:'invoke_service',arguments:example(items[0]||services[0])},null,2)+'\n\n'+JSON.stringify({name:'task_usage',arguments:{task_id:'run-01'}},null,2)
  $('#notice').textContent=changed?(exists?(items.length?'保存后生效，已有 Token 保持不变。':'保存后将撤销全部服务访问权限。'):''):(accessConfig?'请复制并妥善保存配置，刷新后无法再次查看。':'')
-}
-function render(){
- $('#summary').textContent=services.length+' 项服务 · '+(cats.length-1)+' 个分类 · 按次查询或成交抽佣'
- $('#cats').innerHTML=cats.map((name,i)=>`<button class="${i===category?'active':''}" data-cat="${i}">${icon(i)}${name}<small>${services.filter(x=>!i||x.category===name).length}</small></button>`).join('')
- const term=$('#search').value.toLowerCase().trim()
- const data=services.filter(x=>(!category||x.category===cats[category])&&(!$('#local').checked||x.local)&&
-    [true,x.billing==='query',x.billing==='order',x.billing==='query'&&!x.base][$('#cost').selectedIndex]&&
-    [x.name,x.id,x.tags,x.method,x.description,x.category,x.owner,basis(x)].join(' ').toLowerCase().includes(term))
- $('#count').textContent=data.length+' 项服务'
- $('#results').innerHTML=data.map(x=>{
-   const i=cats.indexOf(x.category),on=selected.has(x.id)
-   return `<article><div class="icon" style="--c:${colors[i]}">${icon(i,24)}</div>
-   <div class="info"><div class="row"><button class="text title" data-view="${x.id}">${esc(x.name)}</button><span class="tag">${x.category}</span></div>
-   <p>${esc(x.description)}</p></div>
-   <div class="rate"><strong>${price(x)}</strong><small>${basis(x)}</small></div>
-   <button class="pick ${on?'on':''}" aria-pressed="${on}" data-pick="${x.id}">${on?'✓ 已选':'＋ 选择'}</button></article>`
- }).join('')||'<div class="empty">暂无匹配的服务。<button class="text accent" data-reset="1">重置筛选</button></div>'
- scope()
-}
-function reset(){
- category=0;$('#local').checked=false;$('#cost').selectedIndex=0;$('#search').value='';render()
-}
-function modal(content){
- $('#body').innerHTML=content
- if(!$('#modal').open)$('#modal').showModal()
- $('#modal').scrollTop=0
-}
-function example(d){
- const args={service_id:d.id,query:d.example,task_id:'run-01',step_id:'step-01'}
- if(d.billing==='order')Object.assign(args,{amount_cents:10000,confirm_order:true})
- return args
-}
-function view(id){
- const d=services.find(s=>s.id===id),order=d.billing==='order'
- modal(`<h2>${esc(d.name)}</h2><code>${d.id}</code>　·　${esc(d.owner)}<p>${esc(d.description)}</p>
- <b>${basis(d)}　${price(d)}</b>
- <label>${order?'模拟成交金额（美元）':'成功查询次数'}<input id="amount" type="number" value="${order?100:1}" min="${order?0.01:1}" max="1000000" step="${order?0.01:1}"></label><p id="fee"></p>
- <details><summary>查看调用样例</summary><pre>${esc(JSON.stringify({name:'invoke_service',arguments:example(d)},null,2))}</pre><p>固定模拟返回　${esc(d.sample)}</p></details>
- <button class="primary" data-pick="${d.id}">${selected.has(id)?'移出已选':'选择此服务'}</button>`)
- const amount=$('#amount')
- amount.oninput=()=>{
-   const total=order?Math.floor((Math.round(amount.valueAsNumber*100)*d.base+5000)/10000)/100:d.base*amount.valueAsNumber/1000
-   $('#fee').textContent=amount.value&&amount.checkValidity()?'预计费用　$'+total.toFixed(order?2:3)+(order?'　未成交不计费':'　重复步骤不重复计费'):'请输入有效数值'
- }
- amount.oninput()
-}
-function sell(){
- modal(`<h2>上架 MCP 服务</h2><p>在本机发布模拟服务，请勿填写密钥。</p>
- <form id="listing"><div class="inputs two">
- <label>服务名称<input required maxlength="32" name="name" placeholder="例如 物流追踪"></label>
- <label>分类<select name="category">${opts(cats.slice(1))}</select></label>
- <label>服务标识<input name="id" required maxlength="40" placeholder="parcel-tracker"></label>
- <label>提供商<input name="owner" required maxlength="32"></label>
- <label>计费方式<select name="billing" id="billing"><option value="query">按次查询</option><option value="order">成交抽佣</option></select></label>
- <label><span id="unit">单价（美元 / 次）</span><input type="number" id="rate" name="rate" required value="0.005" step="0.001" min="0" max="10"></label></div>
- <label>服务说明<input name="description" required maxlength="160"></label>
- <label>示例输入<input name="example" required maxlength="80"></label>
- <label>模拟返回<input name="sample" required maxlength="160"></label>
- <button class="primary">确认上架</button><p id="message"></p></form>`)
- $('#billing').onchange=()=>{
-   const order=$('#billing').value==='order'
-   $('#unit').textContent=order?'成交抽佣（%）':'单价（美元 / 次）'
-   Object.assign($('#rate'),order?{min:0.01,max:100,step:0.01,value:2}:{min:0,max:10,step:0.001,value:0.005})
- }
- $('#listing').onsubmit=async e=>{
-   e.preventDefault()
-   const data=Object.fromEntries(new FormData(e.target))
-   data.base=Math.round(Number(data.rate)*(data.billing==='order'?100:1000));data.method=data.id
-   try{
-     const d=await post('/publish',data)
-     $('#modal').close();services.unshift(d);reset();window.scrollTo(0,0);toast('已上架 '+d.name)
-   }catch(err){if($('#message'))$('#message').textContent=err.message}
- }
 }
 async function grant(rotate=false){
  if(rotate&&!confirm('重置后旧 Token 会立即失效，旧任务记录无法通过新 Token 读取。确定重置？'))return
@@ -128,12 +57,12 @@ async function grant(rotate=false){
 }
 async function init(){
  cfg=await (await fetch('/config')).json()
- services=cfg.services;selected=new Set(cfg.scope||[]);cats=['全部服务',...cfg.schema.categories]
+ services=cfg.services;selected=new Set((cfg.scope||[]).filter(id=>services.some(x=>x.id===id)));cats=['全部服务',...cfg.schema.categories]
  $('#grant').onclick=()=>grant()
  $('#rotate').onclick=()=>grant(true)
  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(accessConfig);toast('私密配置已复制，请勿分享')}catch{$('#secret').open=true}}
  $('#search').oninput=render
- $('#cost').onchange=$('#local').onchange=render
+ $('#cost').onchange=$('#sort').onchange=$('#local').onchange=render
  $('#reset').onclick=reset;$('#sell').onclick=sell
  document.addEventListener('keydown',e=>{
    if(e.key==='/'&&!$('#modal').open&&document.activeElement!==$('#search')){e.preventDefault();$('#search').focus()}
@@ -144,6 +73,7 @@ async function init(){
    const {cat,view:id,pick,reset:clear}=b.dataset
    if(cat!==undefined){category=Number(cat);render();$('#cats .active').scrollIntoView({block:'nearest',inline:'nearest'})}
    if(id)view(id)
+   if(b.dataset.chat)view(b.dataset.chat,'chat')
    if(pick){
      if(selected.has(pick))selected.delete(pick);else selected.add(pick)
      if($('#modal').open)$('#modal').close()
@@ -154,4 +84,158 @@ async function init(){
  render()
  if(location.hash==='#access')$('#access').scrollIntoView()
 }
+// ready
+
+
+function render(){
+ $('#summary').textContent=services.length+' 家提供商 · '+(cats.length-1)+' 个分类 · 一个 Token 统一接入'
+ $('#cats').innerHTML=cats.map((name,i)=>`<button class="${i===category?'active':''}" data-cat="${i}">${icon(i)}${name}<small>${services.filter(x=>!i||x.category===name).length}</small></button>`).join('')
+ const term=$('#search').value.trim().toLowerCase()
+ const data=services.filter(x=>(!category||x.category===cats[category])&&(!$('#local').checked||x.local)&&
+ [true,x.base!=null,!!x.rate_bps,x.base===0][$('#cost').selectedIndex]&&
+ [x.name,x.id,x.tags,x.description,x.category].join(' ').toLowerCase().includes(term))
+ const order=$('#sort').selectedIndex
+ if(order){
+   const key=['','base','rate_bps','p50_ms','success','calls','rating'][order]
+   data.sort((a,b)=>a[key]==null?Number(b[key]!=null):b[key]==null?-1:(a[key]-b[key])*(order<4?1:-1))
+ }
+ $('#count').textContent=data.length+' 家提供商'
+ const cols=['Without Pay','Pay','响应 P50','成功率','调用量']
+ const head=`<div class="provider headings"><span>提供商 / 买家评分</span>${cols.map(c=>'<span>'+c+'</span>').join('')}<span>操作</span></div>`
+ $('#results').innerHTML=data.length?head+data.map(x=>{
+   const i=cats.indexOf(x.category),on=selected.has(x.id)
+   const metrics=[price(x)+(x.base?' / 次':''),rate(x),speed(x),success(x),volume(x)]
+   return `<div class="provider">
+   <button class="identity text" data-view="${x.id}"><span class="seal" style="--c:${colors[i]}">${esc([...x.name][0])}</span>
+   <span class="company"><strong>${esc(x.name)}</strong><small>${category?'':x.category+' · '}${x.rating?'<em>★ '+x.rating.toFixed(1)+'</em> ('+x.reviews.length+')':'暂无评价'}</small></span></button>
+   ${metrics.map((v,j)=>`<span class="value v${j}"><small>${cols[j]}</small>${v}</span>`).join('')}
+   <div class="operations"><button class="talk" data-chat="${x.id}" title="与${esc(x.name)}会话" aria-label="与${esc(x.name)}会话"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 14a4 4 0 0 1-4 4h-6l-6 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4Z"/><path d="M8 9h8M8 13h5"/></svg></button><button class="pick ${on?'on':''}" aria-pressed="${on}" data-pick="${x.id}">${on?'✓ 已选':'＋ 选择'}</button></div></div>`
+ }).join(''):'<div class="empty">暂无匹配的提供商。<button class="text accent" data-reset="1">重置筛选</button></div>'
+ scope()
+}
+function reset(){
+ category=0;$('#local').checked=false;$('#cost').selectedIndex=$('#sort').selectedIndex=0;$('#search').value='';render()
+}
+function modal(content){
+ $('#body').innerHTML=content
+ if(!$('#modal').open)$('#modal').showModal()
+ $('#modal').scrollTop=0
+}
+async function reloadCatalog(){
+ const info=await (await fetch('/config')).json()
+ services=info.services
+ render()
+}
+function view(id,tab='buy',notice=''){
+ const d=services.find(s=>s.id===id)
+ modal(`<h2>${esc(d.name)}</h2><p>${d.category} · ${esc(d.description)}</p>
+ <div class="tabs">${[['buy','服务价格'],['chat','会话'],['review','买家评价 ('+d.reviews.length+')']].map(([k,title])=>`<button class="${tab===k?'active':''}" data-tab="${k}">${title}</button>`).join('')}</div>
+ <div id="panel"></div><p role="status" class="accent" id="notice2">${esc(notice)}</p>`)
+ $('#body').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>view(id,b.dataset.tab))
+ if(tab==='chat')return chat(d)
+ if(tab==='review')return reviews(d)
+ $('#panel').innerHTML=`<p>${d.calls?`近 7 天模拟统计　·　${volume(d)} 次调用，失败 ${d.failed} 次　·　成功率 ${success(d)}　·　响应中位数 ${speed(d)}`:"新上架，暂无统计数据。"}</p>
+ <div class="offers">${d.base!=null?`<button data-mode="query">Without Pay · 查询<b>${price(d)} / 次</b></button>`:''}${d.rate_bps?`<button data-mode="order">Pay · 成交<b>${rate(d)} 佣金</b></button>`:''}</div>
+ <form id="purchase"><label id="ask">查询内容<input id="question" placeholder="输入要查询的内容" maxlength="120"></label>
+ <label id="bill">模拟成交金额（美元）<input id="amount" type="number" min="0.01" max="1000000" step="0.01" value="100"></label>
+ <p id="due"></p><button class="primary" id="checkout"></button></form>
+ <p>仅模拟交易，不会扣款。查询和成交分别计费，同一步只收一种费用。</p>`
+ let order=false,step=crypto.randomUUID()
+ const amount=$('#amount'),ask=$('#question'),buy=$('#checkout')
+ function calc(){
+   const fee=order?Math.floor((Math.round(amount.valueAsNumber*100)*d.rate_bps+5000)/10000)*10:d.base
+   $('#due').textContent=Number.isFinite(fee)&&fee>=0?'本次费用　'+usd(fee):'请输入有效金额'
+ }
+ function mode(b){
+   order=b.dataset.mode==='order'
+   $('#ask').hidden=ask.disabled=order
+   $('#bill').hidden=amount.disabled=!order
+   amount.required=order
+   ask.required=!order
+   buy.textContent=order?'确认模拟成交':'确认模拟查询'
+   $('#panel').querySelectorAll('[data-mode]').forEach(el=>el.classList.toggle('active',el===b))
+   calc()
+ }
+ $('#panel').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>mode(b))
+ mode($('[data-mode]'));amount.oninput=calc
+ $('#purchase').onsubmit=async e=>{
+   e.preventDefault()
+   if(buy.disabled)return
+   buy.disabled=true
+   const data={service_id:id,task_id:'market',step_id:step,query:order?'模拟成交':ask.value}
+   if(order)Object.assign(data,{confirm_order:true,amount_cents:Math.round(amount.valueAsNumber*100)})
+   try{
+     const r=await post('/buy',data)
+     step=crypto.randomUUID()
+     await reloadCatalog()
+     if(!buy.isConnected)return
+     const msg=r.output+' · 费用 '+usd(r.fee_musd)
+     if(r.fee_musd>0)view(id,'review',msg)
+     else $('#notice2').textContent=msg
+   }catch(err){if(buy.isConnected)$('#notice2').textContent=err.message}
+   finally{buy.disabled=false}
+ }
+}
+function reviews(d){
+ const mine=d.reviews.find(r=>r.mine)
+ $('#panel').innerHTML=(d.eligible?`<form id="review"><label>我的评分<select name="stars" required><option value="">选择星级</option>${[5,4,3,2,1].map(n=>`<option value="${n}" ${mine?.stars===n?'selected':''}>${'★'.repeat(n)}</option>`).join('')}</select></label>
+ <textarea name="comment" maxlength="240" rows="2" placeholder="分享使用感受（选填）">${esc(mine?.comment||'')}</textarea>
+ <button class="primary">${mine?'更新':'提交'}评价</button></form>`:'<p>完成付费查询或产生佣金的模拟订单后可评价。</p>')+
+ (d.reviews.map(r=>`<div class="comment"><em>${'★'.repeat(r.stars)}</em>　${r.mine?'我的评价':'已购用户'}<p>${esc(r.comment)}</p></div>`).join('')||'<p>暂无买家评价</p>')
+ if(d.eligible)$('#review').onsubmit=async e=>{
+   e.preventDefault()
+   const data=Object.fromEntries(new FormData(e.target))
+   try{
+     await post('/review',{...data,stars:Number(data.stars),service_id:d.id})
+     await reloadCatalog()
+     if(e.target.isConnected)view(d.id,'review','评价已保存')
+   }catch(err){if(e.target.isConnected)$('#notice2').textContent=err.message}
+ }
+}
+function chat(d){
+ const key='provider-chat:'+d.id
+ let messages=JSON.parse(localStorage.getItem(key)||'[]')
+ $('#panel').innerHTML=`<p>本地模拟会话 · 可咨询能力、费用和速度。聊天免费，不会下单。</p>
+ <div class="transcript" id="messages"></div><form id="chat" class="row"><input aria-label="咨询提供商" maxlength="180" required placeholder="例如，查询 100 次多少钱？"><button class="primary">发送</button></form><button class="text" id="clearChat">清空会话</button>`
+ function paint(){
+   $('#messages').innerHTML=messages.map(([q,a])=>`<div class="bubble me">${esc(q)}</div><div class="bubble">${esc(a)}</div>`).join('')||'<div class="bubble">'+esc(d.description)+'</div>'
+   $('#messages').scrollTop=$('#messages').scrollHeight
+ }
+ paint()
+ $('#clearChat').onclick=()=>{messages=[];localStorage.removeItem(key);paint()}
+ $('#chat').onsubmit=e=>{
+   e.preventDefault()
+   const input=$('#chat input'),q=input.value.trim()
+   if(!q)return
+   const n=Number(q.match(/\d+(?:\.\d+)?/)?.[0]||1)
+   const prev=messages.at(-1)?.[0]||''
+   const what=/下单|佣金|订单|成交|查询|次|速度|响应|成功率|调用量/.test(q)?q:prev+' '+q
+   let a=d.description
+   if(/速度|响应|成功率|调用量/.test(what))a=d.calls?`近 7 天模拟调用 ${volume(d)} 次，响应中位数 ${speed(d)}，成功率 ${success(d)}。`:'暂时没有性能数据。'
+   else if(/下单|佣金|订单|成交/.test(what))a=d.rate_bps?`成交抽佣 ${rate(d)}。`+(/\d/.test(q)?`成交 ${n} 美元的佣金约为 ${usd(Math.floor((Math.round(n*100)*d.rate_bps+5000)/10000)*10)}。`:''):'该提供商不支持下单。'
+   else if(/查询|价格|钱|次|费用|收费/.test(what))a=d.base==null?'不支持单次查询。':`查询单价 ${price(d)}，${Math.floor(n)} 次合计 ${usd(d.base*Math.floor(n))}。`+(d.rate_bps?'成交抽佣 '+rate(d)+'。':'')
+   messages.push([q,a]);messages=messages.slice(-50);localStorage.setItem(key,JSON.stringify(messages));input.value='';paint()
+ }
+}
+function sell(){
+ modal(`<h2>上架提供商</h2><p>每个分类下，一个提供商只需一行报价。</p>
+ <form id="listing"><div class="inputs two">
+ <label>提供商名称<input required maxlength="32" name="name"></label>
+ <label>分类<select name="category">${opts(cats.slice(1))}</select></label>
+ <label>标识<input name="id" required maxlength="40" placeholder="market-hub"></label>
+ <label>Without Pay · 美元 / 次<input type="number" name="base" required value="0.005" step="0.001" min="0" max="10"></label></div>
+ <label>Pay · 成交佣金（%）<input type="number" name="rate_bps" min="0.01" max="100" step="0.01" placeholder="不提供下单请留空"></label>
+ <label>能力说明<input name="description" required maxlength="160"></label>
+ <button class="primary">确认上架</button><p id="message"></p></form>`)
+ $('#listing').onsubmit=async e=>{
+   e.preventDefault()
+   const data=Object.fromEntries(new FormData(e.target))
+   data.base=Math.round(Number(data.base)*1000);data.rate_bps=data.rate_bps?Math.round(Number(data.rate_bps)*100):null
+   try{
+     await post('/publish',data);await reloadCatalog()
+     $('#modal').close();reset();window.scrollTo(0,0);toast('已上架 '+data.name)
+   }catch(err){if($('#message'))$('#message').textContent=err.message}
+ }
+}
+
 init().catch(e=>{$('#summary').textContent='加载失败，请刷新页面。'+e.message})

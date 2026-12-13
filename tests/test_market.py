@@ -15,7 +15,7 @@ class Market(unittest.TestCase):
         db=patch.object(engine,'DB',str(Path(tmp.name)/'test.db'))
         db.start()
         self.addCleanup(db.stop)
-        self.token=issue(['rail','shop-order','weather'])
+        self.token=issue(['rail','commerce','weather'])
     def invoke(self,**kw):
         args=dict(service_id='rail',task_id='run',step_id='a',query='上海到杭州')
         args.update(kw)
@@ -23,7 +23,7 @@ class Market(unittest.TestCase):
     def usage(self):
         return tool('task_usage',{'task_id':'run'},self.token)
     def test_market(self):
-        self.assertEqual(len(engine.listings()),27)
+        self.assertEqual(len(engine.listings()),24)
         self.assertEqual(len(engine.CATEGORIES),8)
         self.assertEqual(len(tool('list_services',{},self.token)['services']),3)
         self.assertEqual(len(tool('list_services',dict(keyword='购票'),self.token)['services']),1)
@@ -48,26 +48,48 @@ class Market(unittest.TestCase):
         self.assertEqual(sum(not r['replayed'] for r in out),1)
         self.assertEqual(self.usage()['total_musd'],4)
     def test_order(self):
-        for opts in [{},{'amount_cents':0,'confirm_order':True},{'amount_cents':100},
+        for opts in [{'amount_cents':0,'confirm_order':True},{'amount_cents':100},
                      {'amount_cents':True,'confirm_order':True},{'amount_cents':120,'confirm_order':False}]:
-            with self.assertRaises(ValueError):self.invoke(service_id='shop-order',**opts)
+            with self.assertRaises(ValueError):self.invoke(service_id='commerce',**opts)
         self.assertEqual(self.usage()['steps'],[])
-        self.assertEqual(self.invoke(service_id='shop-order',amount_cents=10000,confirm_order=True)['fee_musd'],2000)
+        self.assertEqual(self.invoke(service_id='commerce',amount_cents=10000,confirm_order=True)['fee_musd'],2000)
     def test_long_task(self):
         for i in range(100):self.invoke(step_id=str(i))
         self.invoke(step_id='free',service_id='weather')
-        order=self.invoke(step_id='end',service_id='shop-order',amount_cents=10000,confirm_order=True)
+        order=self.invoke(step_id='end',service_id='commerce',amount_cents=10000,confirm_order=True)
         self.assertEqual(order['total_musd'],2400)
         self.assertEqual(self.usage()['total_musd'],2400)
         self.assertEqual(len(self.usage()['steps']),102)
     def test_publish(self):
         data=dict(id='demo-test',name='酒店',category='地图出行',description='预订',
-                  owner='Demo',example='AB',sample='已预订',method='reserve',billing='order',base=125)
+                  base=4,rate_bps=125)
         publish(data)
         issue(['demo-test'],update=True)
         self.assertEqual(self.invoke(service_id='demo-test',amount_cents=10000,confirm_order=True)['fee_musd'],1250)
         with self.assertRaises(ValueError):publish(data)
-        with self.assertRaises(ValueError):publish(dict(data,id='new',base=0))
+        with self.assertRaises(ValueError):publish(dict(data,id='new',rate_bps=0))
+    def test_dual_prices(self):
+        self.assertEqual(self.invoke(service_id='commerce')['fee_musd'],10)
+        order=self.invoke(service_id='commerce',step_id='next',amount_cents=10000,confirm_order=True)
+        self.assertEqual(order['fee_musd'],2000)
+        self.assertEqual(order['total_musd'],2010)
+        with self.assertRaises(ValueError):self.invoke(service_id='weather',step_id='bad',amount_cents=10000,confirm_order=True)
+    def test_reviews(self):
+        feedback=dict(service_id='rail',stars=4,comment='快')
+        with self.assertRaises(ValueError):engine.review('guest',feedback)
+        engine.market_call('guest',dict(service_id='weather',query='test',task_id='x',step_id='1'))
+        with self.assertRaises(ValueError):engine.review('guest',dict(feedback,service_id='weather'))
+        engine.market_call('guest',dict(service_id='rail',query='test',task_id='x',step_id='2'))
+        with self.assertRaises(ValueError):engine.review('other',feedback)
+        with self.assertRaises(ValueError):engine.review('guest',dict(feedback,stars=6))
+        engine.review('guest',feedback)
+        engine.review('guest',dict(feedback,stars=5))
+        self.token=issue(['rail'],buyer='other')
+        self.invoke()
+        engine.review('other',feedback)
+        x=next(x for x in engine.catalog('guest') if x['id']=='rail')
+        self.assertEqual(x['rating'],4.5)
+        self.assertEqual(len(x['reviews']),2)
     def test_stdio(self):
         req=[('initialize',{}),('notifications/initialized',{}),('tools/list',{})]
         req.extend(('tools/call',dict(name=t,arguments=a)) for t,a in [
@@ -90,13 +112,19 @@ class Market(unittest.TestCase):
                     html=r.read().decode()
                     self.assertNotIn('验证与激励',html)
                     self.assertNotIn('接入指南',html.split('</header>')[0])
-                with urlopen(base+'config') as r:config=json.load(r)
+                with urlopen(base+'config') as r:
+                    config=json.load(r)
+                    cookie=r.headers['Set-Cookie'].split(';')[0]
                 self.assertNotIn(self.token,str(config))
                 def post(path,data,headers):
                     with urlopen(Request(base+path,json.dumps(data).encode(),
                              {'Content-Type':'application/json',**headers})) as r:return json.load(r)
                 with self.assertRaises(HTTPError):post('grant',{'services':['rail']},{})
                 auth={'X-Market-Session':config['session']}
+                browser={**auth,'Cookie':cookie}
+                post('buy',dict(service_id='rail',query='test',task_id='x',step_id='1'),browser)
+                self.assertTrue(post('review',dict(service_id='rail',stars=5,comment='好'),browser)['saved'])
+                with self.assertRaises(HTTPError):post('review',dict(service_id='rail',stars=5,comment='好'),auth)
                 with self.assertRaises(HTTPError):post('grant',{'services':['rail']},{**auth,'Origin':'https://example.com'})
                 tk=post('grant',{'services':['rail']},auth)['mcpServers']['mcp-marketplace']['env']['MCP_MARKET_TOKEN']
                 with self.assertRaises(HTTPError):post('call',{'name':'list_services'},{})

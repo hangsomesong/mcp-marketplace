@@ -3,16 +3,9 @@ import secrets,json,re,hashlib,sqlite3,os
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
-KEYS='id category name description method tags example sample base'.split()
-SEEDS=[dict(zip(KEYS,row)) for row in json.loads((ROOT/'data/catalog.json').read_text())]
+SEEDS=json.loads((ROOT/'data/catalog.json').read_text())
 CATEGORIES=list(dict.fromkeys(x['category'] for x in SEEDS))
 DB=os.environ.get('MARKET_DB',str(ROOT/'market.sqlite3'))
-ORDERS=[
- ('shop-order','电商零售','商品下单','按确认的订单金额模拟购买，未成交不收费。','place_order','电商 购物 下单','订单 A001','模拟订单已成交',200),
- ('event-order','演出活动','演出票预订','模拟提交演出票订单，按实际成交金额抽佣。','book_event','门票 购票 演出','演出票 A001','模拟订票成功',150),
- ('hotel-order','地图出行','酒店预订','模拟确认住宿订单，按房费抽佣。','book_hotel','酒店 住宿 旅游','酒店 A001','模拟预订成功',300)]
-for index,row in enumerate(ORDERS):
-    SEEDS.insert(2+index*3,dict(**dict(zip(KEYS,row)),billing='order'))
 
 SCHEMA=dict(categories=CATEGORIES)
 TEXT={'type':'string','minLength':1,'maxLength':120}
@@ -24,7 +17,7 @@ TOOLS=[]
 for name,desc,props,required in [
     ('list_services','查找已授权的服务。查询按 mUSD 计价，订单按基点计价。',
      {'keyword':TEXT,'category':{'type':'string','enum':CATEGORIES}},[]),
-    ('get_service','查看计费方式与示例。',{'service_id':ID},['service_id']),
+    ('get_service','查看提供商的查询价格、成交费率和表现。',{'service_id':ID},['service_id']),
     ('invoke_service','模拟成功查询或成交。每个任务的每一步使用唯一 step_id，重试请复用。订单另传 amount_cents 和 confirm_order=true。',PARAMS,['service_id','query','task_id','step_id']),
     ('task_usage','查看本任务各步骤的费用与累计费用。',{'task_id':ID},['task_id'])]:
     TOOLS.append(dict(name=name,description=desc,inputSchema=dict(type='object',properties=props,
@@ -36,6 +29,9 @@ def database():
     db.execute('CREATE TABLE IF NOT EXISTS grants (slot INTEGER PRIMARY KEY, digest TEXT, scope TEXT)')
     db.execute('CREATE TABLE IF NOT EXISTS usage (digest TEXT,task TEXT,step TEXT,request TEXT,receipt TEXT,PRIMARY KEY(digest,task,step))')
     db.execute('CREATE INDEX IF NOT EXISTS usage_task ON usage(digest,task)')
+    db.execute('CREATE TABLE IF NOT EXISTS token_owner (key TEXT PRIMARY KEY, buyer TEXT)')
+    db.execute('CREATE TABLE IF NOT EXISTS buyers (buyer TEXT,provider TEXT,PRIMARY KEY(buyer,provider))')
+    db.execute('CREATE TABLE IF NOT EXISTS reviews (buyer TEXT,provider TEXT,stars INTEGER,comment TEXT,PRIMARY KEY(buyer,provider))')
     return db
 
 def listings():
@@ -43,26 +39,54 @@ def listings():
         return [json.loads(x[0]) for x in db.execute('SELECT listing FROM listings ORDER BY rowid DESC')]+SEEDS
 
 def publish(data):
-    fields=dict(id=40,category=20,name=32,description=160,method=48,example=80,sample=160,owner=32)
+    fields=dict(id=40,category=20,name=32,description=160)
     if not isinstance(data,dict) or any(type(data.get(k))!=str or not 0<len(data[k].strip())<=n for k,n in fields.items()):
-        raise ValueError('请完整填写服务信息')
+        raise ValueError('请完整填写提供商信息')
     d={k:data[k].strip() for k in fields}
-    if not all(re.fullmatch('[a-z][a-z0-9_-]+',d[k]) for k in ('id','method')):
-        raise ValueError('标识和工具名须以小写字母开头，至少两位，仅含小写字母、数字、下划线或短横线')
-    d['billing']=data.get('billing','query')
-    if d['billing'] not in ('order','query') or (d['billing']=='order' and data.get('base')==0):
-        raise ValueError('订单抽佣比例须大于零')
-    if d['category'] not in CATEGORIES or type(data.get('base'))!=int or not 0<=data['base']<=10000:
-        raise ValueError('分类或价格无效')
-    if d['id'] in [x['id'] for x in SEEDS]: raise ValueError('服务标识已存在')
-    d.update(base=data['base'],tags='',local=True)
+    if not re.fullmatch('[a-z][a-z0-9_-]+',d['id']):
+        raise ValueError('标识以小写字母开头，至少两位，可含数字、下划线或短横线')
+    base,rate=data.get('base'),data.get('rate_bps')
+    if d['category'] not in CATEGORIES or type(base)!=int or not 0<=base<=10000:
+        raise ValueError('分类或查询价格无效')
+    if rate is not None and (type(rate)!=int or not 1<=rate<=10000):
+        raise ValueError('成交费率需在 0.01% 至 100% 之间')
+    if any(x['id']==d['id'] or (describe(x)['name']==d['name'] and x['category']==d['category']) for x in listings()):
+        raise ValueError('标识或同类提供商已存在')
+    d.update(base=base,rate_bps=rate,tags='',local=True,sample='模拟查询完成')
     try:
         with database() as db: db.execute('INSERT INTO listings VALUES (?,?)',(d['id'],json.dumps(d)))
-    except sqlite3.IntegrityError: raise ValueError('服务标识已存在')
+    except sqlite3.IntegrityError: raise ValueError('提供商标识已存在')
     return describe(d)
 
 def describe(d):
-    return dict(billing='query',owner='Marketplace',simulation=True) | d
+    x=dict(d,simulation=True)
+    if 'owner' in x:  # Local listings created before the two-price catalog.
+        x['name']=x.pop('owner')
+        if x.get('billing')=='order': x.update(rate_bps=x['base'],base=None)
+    x.setdefault('rate_bps',None)
+    x['success']=round(100*(1-x['failed']/x['calls']),2) if x.get('calls') else None
+    return x
+
+def catalog(buyer):
+    rows={x['id']:dict(describe(x),reviews=[],eligible=False,rating=None) for x in listings()}
+    with database() as db:
+        for (uid,) in db.execute('SELECT provider FROM buyers WHERE buyer=?',(buyer,)):
+            if uid in rows: rows[uid]['eligible']=True
+        for uid,stars,comment,mine in db.execute('SELECT provider,stars,comment,buyer=? FROM reviews ORDER BY rowid DESC',(buyer,)):
+            if uid in rows: rows[uid]['reviews'].append(dict(stars=stars,comment=comment,mine=bool(mine)))
+    for x in rows.values():
+        if x['reviews']: x['rating']=round(sum(r['stars'] for r in x['reviews'])/len(x['reviews']),1)
+    return list(rows.values())
+
+def review(buyer,data):
+    uid,stars,comment=(data.get(k) for k in ('service_id','stars','comment'))
+    if type(uid)!=str or type(stars)!=int or not 1<=stars<=5 or type(comment)!=str or len(comment)>240:
+        raise ValueError('请选择 1 至 5 星，文字最多 240 字')
+    with database() as db:
+        if not db.execute('SELECT 1 FROM buyers WHERE buyer=? AND provider=?',(buyer,uid)).fetchone():
+            raise ValueError('付费使用后才可评价')
+        db.execute('INSERT OR REPLACE INTO reviews VALUES(?,?,?,?)',(buyer,uid,stars,comment.strip()))
+    return dict(saved=True)
 
 def digest(value):
     return hashlib.sha256(value.encode('utf-8')).hexdigest()
@@ -72,7 +96,7 @@ def current_scope():
         row=db.execute('SELECT scope FROM grants WHERE slot=1').fetchone()
     return json.loads(row[0]) if row else None
 
-def issue(ids,update=False):
+def issue(ids,update=False,buyer=None):
     if not isinstance(ids,list) or (not ids and not update) or not all(isinstance(i,str) for i in ids):
         raise ValueError('请选择要接入的服务')
     if not set(ids)<={x['id'] for x in listings()}:
@@ -84,6 +108,8 @@ def issue(ids,update=False):
                 raise ValueError('请先生成配置')
             return None
         db.execute('INSERT OR REPLACE INTO grants VALUES(1,?,?)',(digest(token),json.dumps(sorted(set(ids)))))
+        if buyer:
+            db.execute('INSERT INTO token_owner VALUES (?,?)',(digest(token),buyer))
     return token
 
 def authorize(db,token):
@@ -108,21 +134,25 @@ def validate(name,args):
         if not valid: raise ValueError('参数无效 '+k)
 
 def charge(service,args):
-    if service['billing']=='order':
-        if not args.get('confirm_order') or not args.get('amount_cents'):
-            raise ValueError('模拟订单需确认成交并提供正整数美分金额')
-        # Round commission half up to the nearest cent, then convert to milli-dollars.
-        return ((args['amount_cents']*service['base']+5000)//10000)*10
     if 'amount_cents' in args or 'confirm_order' in args:
-        raise ValueError('查询不需要订单参数')
+        if not args.get('confirm_order') or not args.get('amount_cents') or not service['rate_bps']:
+            raise ValueError('仅支持下单的提供商可在确认成交后收取佣金')
+        return ((args['amount_cents']*service['rate_bps']+5000)//10000)*10
+    if service['base'] is None: raise ValueError('此提供商仅支持成交')
     return service['base']
 
 def tool(name,args,token=''):
+    return execute(name,args,token=token)
+
+def market_call(buyer,args):
+    return execute('invoke_service',args,buyer=buyer)
+
+def execute(name,args,token='',buyer=None):
     validate(name,args)
     with database() as db:
         if name=='invoke_service': db.execute('BEGIN IMMEDIATE')
-        scope=authorize(db,token)
-        key=digest(token)
+        scope=authorize(db,token) if buyer is None else {args['service_id']}
+        key=digest(token) if buyer is None else 'web:'+buyer
         task=args.get('task_id')
         if name=='task_usage':
             rows=[json.loads(r[0]) for r in db.execute(
@@ -147,8 +177,13 @@ def tool(name,args,token=''):
         last=db.execute('SELECT receipt FROM usage WHERE digest=? AND task=? ORDER BY rowid DESC LIMIT 1',
                         (key,task)).fetchone()
         prior=json.loads(last[0])['total_musd'] if last else 0
-        result=dict(simulation=True,task_id=task,step_id=step,service_id=item['id'],billing=item['billing'],
-                    output=item['sample'],fee_musd=fee,total_musd=prior+fee,replayed=False)
-        if item['billing']=='order': result.update(amount_cents=args['amount_cents'],rate_bps=item['base'])
+        result=dict(simulation=True,task_id=task,step_id=step,service_id=item['id'],billing='order' if args.get('confirm_order') else 'query',
+                    output='模拟成交成功' if args.get('confirm_order') else item['sample'],fee_musd=fee,total_musd=prior+fee,replayed=False)
+        if result['billing']=='order': result.update(amount_cents=args['amount_cents'],rate_bps=item['rate_bps'])
+        if fee>0:
+            if buyer is None:
+                row=db.execute('SELECT buyer FROM token_owner WHERE key=?',(key,)).fetchone()
+                buyer=row[0] if row else key
+            db.execute('INSERT OR IGNORE INTO buyers VALUES (?,?)',(buyer,item['id']))
         db.execute('INSERT INTO usage VALUES (?,?,?,?,?)',(key,task,step,req,json.dumps(result)))
         return result

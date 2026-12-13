@@ -5,7 +5,7 @@
 <body>
 <header><div class="wrap row">
 <a class="logo row" href="#market"><img src="mark.svg" width="34" alt="">MCP Marketplace</a>
-<div class="row right"><span class="live">本地演示</span><button class="primary" id="sell">＋ 上架服务</button></div>
+<div class="row right"><span class="live">本地演示</span><button class="primary" id="sell">＋ 上架提供商</button></div>
 </div></header>
 <main class="wrap">
 <section id="market">
@@ -17,25 +17,26 @@
 <div class="layout">
 <aside>
 <h3>服务分类</h3><div id="cats"></div>
-<div class="side"><h3>计费方式</h3><select id="cost" aria-label="计费方式"><option>全部方式</option><option>按次查询</option><option>成交抽佣</option><option>免费查询</option></select>
+<div class="side"><h3>服务能力</h3><select id="cost" aria-label="服务能力"><option>全部提供商</option><option>支持查询</option><option>支持下单</option><option>免费查询</option></select>
 <label><input id="local" type="checkbox"> 仅看我的上架</label></div>
 </aside>
 <div class="catalog">
-<div class="row filters"><label class="search row"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="搜索服务、工具名或提供商…" aria-label="搜索服务"><kbd>/</kbd></label>
+<div class="row filters"><label class="search row"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="搜索提供商或能力…" aria-label="搜索服务"><kbd>/</kbd></label>
+<select id="sort" aria-label="提供商排序"><option>默认排序</option><option>查询价最低</option><option>成交费率最低</option><option>响应最快</option><option>成功率最高</option><option>调用量最多</option><option>评分最高</option></select>
 <a class="selected" href="#access" id="picked">已选 0</a></div>
-<div class="row meta"><b id="count"></b><button id="reset" class="text">重置筛选</button></div>
+<div class="row meta"><b id="count"></b><span class="note">近 7 天 · 模拟性能数据</span><button id="reset" class="text">重置筛选</button></div>
 <div id="results" aria-live="polite"></div>
 </div></div>
 </section>
 <section id="access" class="box">
 <div class="row"><h2>接入指南</h2><span class="right">一个 Token，按需授权</span></div>
-<p>选择服务后，生成一份配置并复制到支持 stdio 的 MCP 客户端。以后增减服务只需保存授权，无需重新配置。</p>
+<p>选择提供商后，生成一份配置并复制到支持 stdio 的 MCP 客户端。以后增减提供商只需保存授权，无需重新配置。</p>
 <div id="scope" class="row"></div>
 <div class="row controls"><button class="primary" id="grant">生成统一配置</button><button id="copy" hidden>复制配置</button><button id="rotate" class="text" hidden>重置 Token</button></div>
 <p id="notice" role="status"></p>
 <details hidden id="secret"><summary>查看本次生成的私密配置</summary><pre id="config"></pre></details>
 <details><summary>长程任务如何计费？</summary>
-<p>为同一任务设置固定 task_id，每一步设置不同 step_id。重试时复用原步骤和参数。查询按成功次数计费，订单确认成交后按金额抽佣，调用 task_usage 可查看累计费用。</p><pre id="example"></pre></details>
+<p>为同一任务设置固定 task_id，每一步设置不同 step_id。重试时复用原步骤和参数。查询按成功次数计费，订单确认成交后按金额抽佣，调用 task_usage 可查看累计费用。</p></details>
 </section>
 <footer>MCP Marketplace　 ·　 本地模拟，所有查询和订单均使用样例数据，不发生真实交易。</footer>
 </main>
