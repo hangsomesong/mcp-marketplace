@@ -1,14 +1,12 @@
-import unittest,sys,json,subprocess,threading,tempfile
+import unittest,sys,json,subprocess,threading,tempfile,os
+from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
 from pathlib import Path
 from unittest.mock import patch
 import engine
-from engine import tool,publish,FAULTS,CATEGORIES,SEEDS,STRATEGIES
+from engine import tool,publish,issue
 from server import ThreadingHTTPServer,UI
-
-listing=dict(id='demo-test',name='物流',category=CATEGORIES[0],description='查询物流',
-             owner='Test',example='AB',sample='运输中',method='track',base=3)
 
 class Market(unittest.TestCase):
     def setUp(self):
@@ -17,74 +15,90 @@ class Market(unittest.TestCase):
         db=patch.object(engine,'DB',str(Path(tmp.name)/'test.db'))
         db.start()
         self.addCleanup(db.stop)
-    def invoke(self,service='rail',**args):
-        return tool('invoke_service',dict(service_id=service,query='上海到杭州',**args))
-    def test_discovery(self):
-        self.assertEqual(len(tool('list_services',{})['services']),24)
-        self.assertEqual(len(CATEGORIES),8)
-        self.assertEqual(len(tool('list_services',{'keyword':'购票'})['services']),6)
-        for category in CATEGORIES:
-            self.assertEqual(len(tool('list_services',dict(category=category))['services']),3)
-    def test_conservation(self):
-        for s in SEEDS:
-            for policy in STRATEGIES:
-                result=self.invoke(s['id'],strategy=policy)
-                self.assertAlmostEqual(sum(n['weight'] for n in result['nodes']),1,places=6)
-                self.assertAlmostEqual(sum(n['points'] for n in result['nodes']),100)
-                self.assertAlmostEqual(sum(n['income'] for n in result['nodes'])+result['platform'],result['fee'])
-    def test_faults(self):
-        for fault in FAULTS[1:]:
-            s=self.invoke(fault=fault,strategy='最低费用')
-            self.assertEqual(s['nodes'][0]['weight'],0)
-            self.assertEqual(s['nodes'][0]['income'],0)
-            self.assertEqual(s['selected']['uid'],3)
-    def test_route(self):
-        self.assertEqual(self.invoke(strategy='最低费用')['fee'],4)
-        self.assertEqual(self.invoke(strategy='最快响应')['selected']['uid'],2)
-        self.assertEqual(self.invoke(strategy='最高质量')['selected']['uid'],3)
-        self.assertEqual(self.invoke(),self.invoke())
-    def test_free(self):
-        self.assertEqual(self.invoke('web',strategy='最低费用')['fee'],0)
+        self.token=issue(['rail','shop-order','weather'])
+    def invoke(self,**kw):
+        args=dict(service_id='rail',task_id='run',step_id='a',query='上海到杭州')
+        args.update(kw)
+        return tool('invoke_service',args,self.token)
+    def usage(self):
+        return tool('task_usage',{'task_id':'run'},self.token)
+    def test_market(self):
+        self.assertEqual(len(engine.listings()),27)
+        self.assertEqual(len(engine.CATEGORIES),8)
+        self.assertEqual(len(tool('list_services',{},self.token)['services']),3)
+        self.assertEqual(len(tool('list_services',dict(keyword='购票'),self.token)['services']),1)
+    def test_token(self):
+        with self.assertRaises(ValueError):tool('list_services',{})
+        with self.assertRaises(ValueError):self.invoke(service_id='repo')
+        issue(['repo'],update=True)
+        self.invoke(service_id='repo')
+        with self.assertRaises(ValueError):self.invoke()
+        issue([],update=True)
+        self.assertEqual(tool('list_services',{},self.token)['services'],[])
+        issue(['rail'])
+        with self.assertRaises(ValueError):self.invoke()
+    def test_retry(self):
+        self.assertFalse(self.invoke()['replayed'])
+        self.assertTrue(self.invoke()['replayed'])
+        with self.assertRaises(ValueError):self.invoke(query='changed')
+        self.assertEqual(self.usage()['total_musd'],4)
+    def test_parallel(self):
+        with ThreadPoolExecutor(6) as pool:
+            out=list(pool.map(lambda _:self.invoke(),range(12)))
+        self.assertEqual(sum(not r['replayed'] for r in out),1)
+        self.assertEqual(self.usage()['total_musd'],4)
+    def test_order(self):
+        for opts in [{},{'amount_cents':0,'confirm_order':True},{'amount_cents':100},
+                     {'amount_cents':True,'confirm_order':True},{'amount_cents':120,'confirm_order':False}]:
+            with self.assertRaises(ValueError):self.invoke(service_id='shop-order',**opts)
+        self.assertEqual(self.usage()['steps'],[])
+        self.assertEqual(self.invoke(service_id='shop-order',amount_cents=10000,confirm_order=True)['fee_musd'],2000)
+    def test_long_task(self):
+        for i in range(100):self.invoke(step_id=str(i))
+        self.invoke(step_id='free',service_id='weather')
+        order=self.invoke(step_id='end',service_id='shop-order',amount_cents=10000,confirm_order=True)
+        self.assertEqual(order['total_musd'],2400)
+        self.assertEqual(self.usage()['total_musd'],2400)
+        self.assertEqual(len(self.usage()['steps']),102)
     def test_publish(self):
-        publish(listing)
-        self.assertEqual(tool('get_service',dict(service_id=listing['id']))['base'],3)
-        self.assertEqual(self.invoke(listing['id'])['output'],'运输中')
-        with self.assertRaises(ValueError):publish(listing)
-        with self.assertRaises(ValueError):publish(dict(listing,id='rail'))
-    def test_no_nodes(self):
-        publish(listing)
-        s=self.invoke('demo-test',fault='节点离线')
-        self.assertIsNone(s['selected'])
-        self.assertEqual(s['fee']+s['nodes'][0]['points'],0)
-    def test_invalid(self):
-        for args in [dict(base=-1),dict(id='<>'),dict(category='其他'),dict(base=True)]:
-            with self.assertRaises(ValueError):publish(dict(listing,**args))
-        with self.assertRaises(ValueError):self.invoke('unknown')
-        with self.assertRaises(ValueError):self.invoke(strategy='无效')
-        with self.assertRaises(ValueError):tool('invoke_service',{})
+        data=dict(id='demo-test',name='酒店',category='地图出行',description='预订',
+                  owner='Demo',example='AB',sample='已预订',method='reserve',billing='order',base=125)
+        publish(data)
+        issue(['demo-test'],update=True)
+        self.assertEqual(self.invoke(service_id='demo-test',amount_cents=10000,confirm_order=True)['fee_musd'],1250)
+        with self.assertRaises(ValueError):publish(data)
+        with self.assertRaises(ValueError):publish(dict(data,id='new',base=0))
     def test_stdio(self):
         req=[('initialize',{}),('notifications/initialized',{}),('tools/list',{})]
         req.extend(('tools/call',dict(name=t,arguments=a)) for t,a in [
             ('list_services',{}),('get_service',dict(service_id='rail')),
-            ('invoke_service',dict(service_id='rail',query='demo'))])
+            ('invoke_service',dict(service_id='rail',query='demo',task_id='run',step_id='a')),
+            ('task_usage',dict(task_id='run'))])
         lines=[json.dumps(dict(jsonrpc='2.0',method=m,params=p,**({'id':i} if i!=1 else {}))) for i,(m,p) in enumerate(req)]
         out=subprocess.check_output([sys.executable,'server.py','--stdio'],input='\n'.join(lines),text=True,
-                                    env={**engine.os.environ,'MARKET_DB':engine.DB})
+                                    env={**os.environ,'MARKET_DB':engine.DB,'MCP_MARKET_TOKEN':self.token})
         rows=[json.loads(x)['result'] for x in out.splitlines()]
-        self.assertEqual(len(rows),5)
-        self.assertEqual(len(rows[1]['tools']),3)
-        self.assertEqual(rows[-1]['structuredContent']['service_id'],'rail')
-    def test_web(self):
+        self.assertEqual(len(rows),6)
+        self.assertEqual(len(rows[1]['tools']),4)
+        self.assertEqual(rows[-1]['structuredContent']['total_musd'],4)
+    def test_http(self):
         with ThreadingHTTPServer(('127.0.0.1',0),UI) as srv:
             threading.Thread(target=srv.serve_forever,daemon=True).start()
             try:
                 base='http://127.0.0.1:%s/'%srv.server_port
-                for path in ['','app.js','network.js','style.css','mark.svg','config']:
-                    with urlopen(base+path) as res:self.assertTrue(res.read())
-                def post(path,data,origin):
+                with urlopen(base) as r:
+                    html=r.read().decode()
+                    self.assertNotIn('验证与激励',html)
+                    self.assertNotIn('接入指南',html.split('</header>')[0])
+                with urlopen(base+'config') as r:config=json.load(r)
+                self.assertNotIn(self.token,str(config))
+                def post(path,data,headers):
                     with urlopen(Request(base+path,json.dumps(data).encode(),
-                                 {'Content-Type':'application/json','Origin':origin})) as res:return json.load(res)
-                with self.assertRaises(HTTPError):post('publish',listing,'https://example.com')
-                self.assertEqual(post('publish',listing,base[:-1])['id'],'demo-test')
-                self.assertEqual(len(post('call',{'name':'list_services'},base[:-1])['services']),25)
+                             {'Content-Type':'application/json',**headers})) as r:return json.load(r)
+                with self.assertRaises(HTTPError):post('grant',{'services':['rail']},{})
+                auth={'X-Market-Session':config['session']}
+                with self.assertRaises(HTTPError):post('grant',{'services':['rail']},{**auth,'Origin':'https://example.com'})
+                tk=post('grant',{'services':['rail']},auth)['mcpServers']['mcp-marketplace']['env']['MCP_MARKET_TOKEN']
+                with self.assertRaises(HTTPError):post('call',{'name':'list_services'},{})
+                self.assertEqual(len(post('call',{'name':'list_services'},{'Authorization':'Bearer '+tk})['services']),1)
             finally:srv.shutdown()

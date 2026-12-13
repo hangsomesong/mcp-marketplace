@@ -5,45 +5,39 @@
 <body>
 <header><div class="wrap row">
 <a class="logo row" href="#market"><img src="mark.svg" width="34" alt="">MCP Marketplace</a>
-<nav class="row"><a href="#market">服务市场</a><a href="#network">验证与激励</a><a href="#access">接入指南</a></nav>
-<div class="row right"><span class="live">本地模拟网</span><button class="primary" id="sell">＋ 上架服务</button></div>
+<div class="row right"><span class="live">本地演示</span><button class="primary" id="sell">＋ 上架服务</button></div>
 </div></header>
 <main class="wrap">
 <section id="market">
 <div class="banner"><canvas id="art" aria-hidden="true"></canvas>
-<div class="eyebrow">BITTENSOR　/　MCP MARKETPLACE</div>
+<div class="eyebrow">MCP MARKETPLACE</div>
 <h1>MCP 服务市场</h1>
 <p id="summary">正在加载服务目录…</p>
 </div>
 <div class="layout">
 <aside>
 <h3>服务分类</h3><div id="cats"></div>
-<div class="side"><h3>调用费用</h3><select id="cost" aria-label="调用费用"><option>全部价格</option><option>提供免费节点</option><option>仅付费服务</option><option>最低价 ≤ $0.005</option></select>
+<div class="side"><h3>计费方式</h3><select id="cost" aria-label="计费方式"><option>全部方式</option><option>按次查询</option><option>成交抽佣</option><option>免费查询</option></select>
 <label><input id="local" type="checkbox"> 仅看我的上架</label></div>
 </aside>
 <div class="catalog">
 <div class="row filters"><label class="search row"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" placeholder="搜索服务、工具名或提供商…" aria-label="搜索服务"><kbd>/</kbd></label>
-<select id="sort" aria-label="排序"><option>推荐排序</option><option>费用从低到高</option><option>响应最快</option><option>质量最高</option></select>
-<button id="star" aria-pressed="false">☆ 收藏</button></div>
-<div class="row meta"><b id="count"></b><span id="chosen"></span><button id="reset" class="text">重置筛选</button></div>
+<a class="selected" href="#access" id="picked">已选 0</a></div>
+<div class="row meta"><b id="count"></b><button id="reset" class="text">重置筛选</button></div>
 <div id="results" aria-live="polite"></div>
 </div></div>
 </section>
-<section id="network" hidden><div class="eyebrow">BITTENSOR　/　VALIDATOR</div><h1>验证与激励</h1>
-<p>选择一项服务，模拟节点竞争。切换故障，查看验证者如何调整推荐节点和奖励。</p>
-<div class="box"><div class="inputs"><label>服务<select id="service"></select></label><label>路由策略<select id="policy"></select></label><label>向 UID 01 注入故障<select id="fault"></select></label></div>
-<div id="audit"></div></div>
-<div class="box"><h2>奖励如何计算？</h2><p>先核对样例结果、重复响应、离线和 24 小时有效期。未通过的节点得零分，合格节点按质量分占比分配本轮 100 模拟积分。没有合格节点时不分配积分。</p>
-<p>质量分由可用率（50%）、数据时效（30%）和响应效率（20%）组成。综合路由依据质量分（55%）、费用优势（25%）和响应效率（20%）选择节点。首选节点分得模拟调用费的 80%，平台保留 20%。</p>
-<p>所有 UID 均为服务内模拟编号。权重仅作本地预览，未提交到 Bittensor。</p></div>
+<section id="access" class="box">
+<div class="row"><h2>接入指南</h2><span class="right">一个 Token，按需授权</span></div>
+<p>选择服务后，生成一份配置并复制到支持 stdio 的 MCP 客户端。以后增减服务只需保存授权，无需重新配置。</p>
+<div id="scope" class="row"></div>
+<div class="row controls"><button class="primary" id="grant">生成统一配置</button><button id="copy" hidden>复制配置</button><button id="rotate" class="text" hidden>重置 Token</button></div>
+<p id="notice" role="status"></p>
+<details hidden id="secret"><summary>查看本次生成的私密配置</summary><pre id="config"></pre></details>
+<details><summary>长程任务如何计费？</summary>
+<p>为同一任务设置固定 task_id，每一步设置不同 step_id。重试时复用原步骤和参数。查询按成功次数计费，订单确认成交后按金额抽佣，调用 task_usage 可查看累计费用。</p><pre id="example"></pre></details>
 </section>
-<section id="access" hidden><div class="eyebrow">DEVELOPERS　/　STDIO</div><h1>接入指南</h1>
-<p>把本机配置合并到支持 stdio 的 MCP 客户端，通过一个入口访问全部服务。</p>
-<div class="box"><div class="row"><h2>客户端配置</h2><button class="right" id="copy">复制配置</button></div><pre id="config"></pre></div>
-<div class="box"><h2>网关工具</h2><div id="tools"></div></div>
-<div class="box"><h2>服务上架规则</h2><p>本地上架会保存服务信息和样例响应。发布者只提供一个模拟节点。标价单位为 mUSD，每 1 mUSD 等于 0.001 美元。请勿输入密钥、个人信息或真实订单。</p></div>
-</section>
-<footer>MCP Marketplace　 ·　 Build a Subnet　 /　 服务、指标与结算为模拟数据，不执行真实交易。</footer>
+<footer>MCP Marketplace　 ·　 本地模拟，所有查询和订单均使用样例数据，不发生真实交易。</footer>
 </main>
 <dialog id="modal"><form method="dialog"><button class="close" aria-label="关闭">×</button></form><div id="body"></div></dialog>
 <div id="toast" role="status"></div>

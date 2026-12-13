@@ -1,17 +1,16 @@
-"""Recalculate a validation record from the marketplace."""
-import json,sys
+"""Run an isolated example without touching local settings or usage."""
+import tempfile
 from pathlib import Path
-from engine import tool
-
+import engine
 if __name__=='__main__':
-    if len(sys.argv)>1:
-        saved=json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
-        args={k:saved[k] for k in ('service_id','query','strategy','fault')}
-        if saved!=tool('invoke_service',args):
-            sys.exit('复算不一致，请检查本机服务、记录和算法版本。')
-        print('复算一致',saved['digest'])
-    else:
-        for fault in ('正常','结果篡改'):
-            res=tool('invoke_service',dict(service_id='rail',query='上海到杭州',strategy='最低费用',fault=fault))
-            print(fault,'首选',res['selected']['owner'],'费用',res['fee'],'mUSD')
-            print('UID → 权重',{n['uid']:n['weight'] for n in res['nodes']})
+    with tempfile.TemporaryDirectory() as tmp:
+        engine.DB=str(Path(tmp)/'demo.sqlite3')
+        token=engine.issue(['rail','shop-order'])
+        def call(name,**args):
+            return engine.tool(name,dict(task_id='demo',**args),token)
+        for i in range(100):
+            call('invoke_service',service_id='rail',query='上海到杭州',step_id=str(i))
+        retry=call('invoke_service',service_id='rail',query='上海到杭州',step_id='99')
+        call('invoke_service',service_id='shop-order',query='demo',step_id='order',amount_cents=10000,confirm_order=True)
+        summary=call('task_usage')
+        print('重复步骤已复用',retry['replayed'],'计费步骤',len(summary['steps']),'总费用 USD',summary['total_musd']/1000)
