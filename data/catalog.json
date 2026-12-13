@@ -10,7 +10,8 @@
     "rate_bps": 200,
     "p50_ms": 168,
     "calls": 48621,
-    "failed": 84
+    "failed": 84,
+    "example": "帮我找 300 元以内的无线降噪耳机，比较不同店铺的报价。"
   },
   {
     "id": "rail",
@@ -23,7 +24,8 @@
     "rate_bps": 120,
     "p50_ms": 212,
     "calls": 36877,
-    "failed": 69
+    "failed": 69,
+    "example": "明天上午从上海去杭州，哪些高铁还有二等座？"
   },
   {
     "id": "events",
@@ -36,7 +38,8 @@
     "rate_bps": 150,
     "p50_ms": 254,
     "calls": 20256,
-    "failed": 102
+    "failed": 102,
+    "example": "这周末上海有哪些音乐节？现在能买票吗？"
   },
   {
     "id": "web",
@@ -49,7 +52,8 @@
     "rate_bps": null,
     "p50_ms": 142,
     "calls": 84322,
-    "failed": 166
+    "failed": 166,
+    "example": "查找近期有关 MCP 网关的公开技术文章，列出来源。"
   },
   {
     "id": "maps",
@@ -62,7 +66,8 @@
     "rate_bps": 250,
     "p50_ms": 331,
     "calls": 34612,
-    "failed": 204
+    "failed": 204,
+    "example": "从人民广场到外滩，步行和坐公交分别要多久？"
   },
   {
     "id": "repo",
@@ -75,7 +80,8 @@
     "rate_bps": null,
     "p50_ms": 138,
     "calls": 23456,
-    "failed": 12
+    "failed": 12,
+    "example": "找出支持 Python 的开源 MCP 客户端仓库。"
   },
   {
     "id": "office",
@@ -88,7 +94,8 @@
     "rate_bps": null,
     "p50_ms": 285,
     "calls": 21998,
-    "failed": 71
+    "failed": 71,
+    "example": "从团队知识库里找出本季度的交付计划。"
   },
   {
     "id": "finance",
@@ -101,7 +108,8 @@
     "rate_bps": null,
     "p50_ms": 174,
     "calls": 61325,
-    "failed": 111
+    "failed": 111,
+    "example": "查一下美元兑人民币的参考汇率。"
   },
   {
     "id": "price",
@@ -114,7 +122,8 @@
     "rate_bps": 160,
     "p50_ms": 236,
     "calls": 32417,
-    "failed": 37
+    "failed": 37,
+    "example": "这款机械键盘过去 30 天的最低价和最高价是多少？"
   },
   {
     "id": "stock",
@@ -127,7 +136,8 @@
     "rate_bps": 240,
     "p50_ms": 115,
     "calls": 28054,
-    "failed": 165
+    "failed": 165,
+    "example": "查一下 SKU-800 在各仓库的可售库存。"
   },
   {
     "id": "flight",
@@ -140,7 +150,8 @@
     "rate_bps": 175,
     "p50_ms": 308,
     "calls": 46786,
-    "failed": 51
+    "failed": 51,
+    "example": "下周五北京直飞大阪还有经济舱吗？"
   },
   {
     "id": "bus",
@@ -153,7 +164,8 @@
     "rate_bps": 100,
     "p50_ms": 155,
     "calls": 19550,
-    "failed": 90
+    "failed": 90,
+    "example": "明天下午成都去乐山有几班长途车？"
   },
   {
     "id": "sports",
@@ -166,7 +178,8 @@
     "rate_bps": 220,
     "p50_ms": 184,
     "calls": 17926,
-    "failed": 111
+    "failed": 111,
+    "example": "查一下本月上海还有哪些篮球比赛可以买票。"
   },
   {
     "id": "museum",
@@ -179,7 +192,8 @@
     "rate_bps": 130,
     "p50_ms": 195,
     "calls": 8021,
-    "failed": 21
+    "failed": 21,
+    "example": "博物馆本周六下午还有哪些预约时段？"
   },
   {
     "id": "places",
@@ -187,12 +201,13 @@
     "name": "旅途云订",
     "description": "查询周边酒店、营业时间和可订房型，支持模拟预订。",
     "tags": "周边地点 POI 地图 美食",
-    "sample": "半径 1 公里内有 8 家门店",
+    "sample": "半径 1 公里内有 8 家酒店",
     "base": 5,
     "rate_bps": 300,
     "p50_ms": 280,
     "calls": 62145,
-    "failed": 204
+    "failed": 204,
+    "example": "查一下西湖附近一公里内的酒店。"
   },
   {
     "id": "weather",
@@ -205,7 +220,8 @@
     "rate_bps": null,
     "p50_ms": 120,
     "calls": 93451,
-    "failed": 255
+    "failed": 255,
+    "example": "杭州明天的气温和天气怎么样？"
   },
   {
     "id": "paper",
@@ -218,7 +234,8 @@
     "rate_bps": null,
     "p50_ms": 274,
     "calls": 47129,
-    "failed": 128
+    "failed": 128,
+    "example": "检索多智能体协作与工具调用方向的最新论文。"
   },
   {
     "id": "news",
@@ -231,7 +248,8 @@
     "rate_bps": null,
     "p50_ms": 201,
     "calls": 25642,
-    "failed": 36
+    "failed": 36,
+    "example": "汇总本周有关开源软件的新闻并去重。"
   },
   {
     "id": "calendar",
@@ -244,7 +262,8 @@
     "rate_bps": null,
     "p50_ms": 143,
     "calls": 15534,
-    "failed": 115
+    "failed": 115,
+    "example": "帮我找出周三项目组都空闲的一小时。"
   },
   {
     "id": "sheets",
@@ -257,7 +276,8 @@
     "rate_bps": null,
     "p50_ms": 215,
     "calls": 41314,
-    "failed": 106
+    "failed": 106,
+    "example": "检查第三季度报表的字段和缺失项。"
   },
   {
     "id": "logs",
@@ -270,7 +290,8 @@
     "rate_bps": null,
     "p50_ms": 241,
     "calls": 38904,
-    "failed": 201
+    "failed": 201,
+    "example": "过去一天网关发生过几次超时？"
   },
   {
     "id": "docs",
@@ -283,7 +304,8 @@
     "rate_bps": null,
     "p50_ms": 152,
     "calls": 42003,
-    "failed": 101
+    "failed": 101,
+    "example": "查找 Python 客户端的异步请求接口示例。"
   },
   {
     "id": "market",
@@ -296,7 +318,8 @@
     "rate_bps": null,
     "p50_ms": 136,
     "calls": 63175,
-    "failed": 97
+    "failed": 97,
+    "example": "查询 DEMO 上一个交易日的收盘价。"
   },
   {
     "id": "invoice",
@@ -309,7 +332,8 @@
     "rate_bps": null,
     "p50_ms": 209,
     "calls": 13477,
-    "failed": 45
+    "failed": 45,
+    "example": "核对账单 INV-001 和支付回执的金额。"
   },
   {
     "id": "retail-1",
@@ -322,7 +346,8 @@
     "rate_bps": 275,
     "p50_ms": 282,
     "calls": 52094,
-    "failed": 115
+    "failed": 115,
+    "example": "比较同款相机在不同跨境店铺的售价。"
   },
   {
     "id": "retail-2",
@@ -335,7 +360,8 @@
     "rate_bps": 120,
     "p50_ms": 306,
     "calls": 80612,
-    "failed": 112
+    "failed": 112,
+    "example": "附近超市送一箱牛奶到家要多久？"
   },
   {
     "id": "retail-3",
@@ -348,7 +374,8 @@
     "rate_bps": 100,
     "p50_ms": 338,
     "calls": 33686,
-    "failed": 313
+    "failed": 313,
+    "example": "我关注的跑鞋今天有哪些品牌折扣？"
   },
   {
     "id": "transit-1",
@@ -361,7 +388,8 @@
     "rate_bps": 250,
     "p50_ms": 386,
     "calls": 9482,
-    "failed": 148
+    "failed": 148,
+    "example": "明早去鼓浪屿的轮渡还有几班可订？"
   },
   {
     "id": "transit-2",
@@ -374,7 +402,8 @@
     "rate_bps": 225,
     "p50_ms": 92,
     "calls": 146349,
-    "failed": 80
+    "failed": 80,
+    "example": "从市中心到机场的下一班大巴几点发车？"
   },
   {
     "id": "transit-3",
@@ -387,7 +416,8 @@
     "rate_bps": 200,
     "p50_ms": 463,
     "calls": 46905,
-    "failed": 539
+    "failed": 539,
+    "example": "帮我规划从苏州到黄山的联程车票。"
   },
   {
     "id": "show-1",
@@ -400,7 +430,8 @@
     "rate_bps": 300,
     "p50_ms": 393,
     "calls": 53725,
-    "failed": 847
+    "failed": 847,
+    "example": "今天附近影院有多少场动画电影？"
   },
   {
     "id": "show-2",
@@ -413,7 +444,8 @@
     "rate_bps": 100,
     "p50_ms": 231,
     "calls": 64389,
-    "failed": 558
+    "failed": 558,
+    "example": "周六晚上的话剧池座还剩多少张票？"
   },
   {
     "id": "show-3",
@@ -426,7 +458,8 @@
     "rate_bps": 100,
     "p50_ms": 311,
     "calls": 50263,
-    "failed": 676
+    "failed": 676,
+    "example": "下月草地音乐节有哪些票档？"
   },
   {
     "id": "research-1",
@@ -439,7 +472,8 @@
     "rate_bps": null,
     "p50_ms": 452,
     "calls": 117749,
-    "failed": 1275
+    "failed": 1275,
+    "example": "检索近两年柔性显示屏相关专利。"
   },
   {
     "id": "research-2",
@@ -452,7 +486,8 @@
     "rate_bps": null,
     "p50_ms": 99,
     "calls": 141589,
-    "failed": 1162
+    "failed": 1162,
+    "example": "查找本年度跨境零售行业研究报告。"
   },
   {
     "id": "research-3",
@@ -465,7 +500,8 @@
     "rate_bps": null,
     "p50_ms": 359,
     "calls": 113137,
-    "failed": 586
+    "failed": 586,
+    "example": "搜索介绍向量检索原理的中文网页。"
   },
   {
     "id": "geo-1",
@@ -478,7 +514,8 @@
     "rate_bps": 200,
     "p50_ms": 321,
     "calls": 30308,
-    "failed": 236
+    "failed": 236,
+    "example": "机场附近有几辆车支持异地还车？"
   },
   {
     "id": "geo-2",
@@ -491,7 +528,8 @@
     "rate_bps": 300,
     "p50_ms": 372,
     "calls": 24387,
-    "failed": 24
+    "failed": 24,
+    "example": "周末从杭州拼车到绍兴有几班？"
   },
   {
     "id": "geo-3",
@@ -504,7 +542,8 @@
     "rate_bps": 225,
     "p50_ms": 365,
     "calls": 64635,
-    "failed": 757
+    "failed": 757,
+    "example": "体育中心附近停车场还有多少空位？"
   },
   {
     "id": "dev-1",
@@ -517,7 +556,8 @@
     "rate_bps": null,
     "p50_ms": 290,
     "calls": 88875,
-    "failed": 584
+    "failed": 584,
+    "example": "查看 main 分支最近一次构建耗时。"
   },
   {
     "id": "dev-2",
@@ -530,7 +570,8 @@
     "rate_bps": null,
     "p50_ms": 415,
     "calls": 19725,
-    "failed": 219
+    "failed": 219,
+    "example": "统计最新回归测试中通过的用例数。"
   },
   {
     "id": "dev-3",
@@ -543,7 +584,8 @@
     "rate_bps": null,
     "p50_ms": 456,
     "calls": 126812,
-    "failed": 142
+    "failed": 142,
+    "example": "找出支持批量上传的接口。"
   },
   {
     "id": "work-1",
@@ -556,7 +598,8 @@
     "rate_bps": null,
     "p50_ms": 189,
     "calls": 13500,
-    "failed": 13
+    "failed": 13,
+    "example": "查找项目复盘相关的团队文档。"
   },
   {
     "id": "work-2",
@@ -569,7 +612,8 @@
     "rate_bps": null,
     "p50_ms": 262,
     "calls": 106616,
-    "failed": 1472
+    "failed": 1472,
+    "example": "从这次产品会议纪要里提取待办事项。"
   },
   {
     "id": "work-3",
@@ -582,7 +626,8 @@
     "rate_bps": null,
     "p50_ms": 179,
     "calls": 26322,
-    "failed": 264
+    "failed": 264,
+    "example": "周四团队都能参加的会议时段有几个？"
   },
   {
     "id": "finance-1",
@@ -595,7 +640,8 @@
     "rate_bps": null,
     "p50_ms": 293,
     "calls": 98491,
-    "failed": 301
+    "failed": 301,
+    "example": "查找示例公司最近一年的季度财报。"
   },
   {
     "id": "finance-2",
@@ -608,7 +654,8 @@
     "rate_bps": null,
     "p50_ms": 344,
     "calls": 134193,
-    "failed": 2050
+    "failed": 2050,
+    "example": "比较两个市场过去一周的收盘价。"
   },
   {
     "id": "finance-3",
@@ -621,7 +668,8 @@
     "rate_bps": null,
     "p50_ms": 458,
     "calls": 125788,
-    "failed": 499
+    "failed": 499,
+    "example": "调取欧元兑美元最近一个月的汇率。"
   },
   {
     "id": "logistics-1",
@@ -634,7 +682,8 @@
     "rate_bps": 100,
     "p50_ms": 412,
     "calls": 45119,
-    "failed": 344
+    "failed": 344,
+    "example": "从上海寄一公斤包裹到杭州要多少钱？"
   },
   {
     "id": "logistics-2",
@@ -647,7 +696,8 @@
     "rate_bps": 275,
     "p50_ms": 458,
     "calls": 128333,
-    "failed": 868
+    "failed": 868,
+    "example": "查找今天可从苏州出发的厢式货车。"
   },
   {
     "id": "logistics-3",
@@ -660,7 +710,8 @@
     "rate_bps": 100,
     "p50_ms": 166,
     "calls": 55005,
-    "failed": 185
+    "failed": 185,
+    "example": "本周宁波到新加坡有几班货轮？"
   },
   {
     "id": "logistics-4",
@@ -673,7 +724,8 @@
     "rate_bps": 180,
     "p50_ms": 455,
     "calls": 154885,
-    "failed": 1063
+    "failed": 1063,
+    "example": "查一下洛杉矶仓还能存放多少托盘。"
   },
   {
     "id": "logistics-5",
@@ -686,7 +738,8 @@
     "rate_bps": null,
     "p50_ms": 86,
     "calls": 126644,
-    "failed": 321
+    "failed": 321,
+    "example": "查一下包裹 DEMO-001 的最新状态。"
   },
   {
     "id": "logistics-6",
@@ -699,7 +752,8 @@
     "rate_bps": null,
     "p50_ms": 162,
     "calls": 20709,
-    "failed": 78
+    "failed": 78,
+    "example": "从深圳发货到柏林一般需要几天？"
   },
   {
     "id": "food-1",
@@ -712,7 +766,8 @@
     "rate_bps": 100,
     "p50_ms": 296,
     "calls": 32245,
-    "failed": 229
+    "failed": 229,
+    "example": "附近有多少家能送午餐的店？"
   },
   {
     "id": "food-2",
@@ -725,7 +780,8 @@
     "rate_bps": 150,
     "p50_ms": 322,
     "calls": 79697,
-    "failed": 1188
+    "failed": 1188,
+    "example": "今晚七点有几张四人桌可订？"
   },
   {
     "id": "food-3",
@@ -738,7 +794,8 @@
     "rate_bps": 300,
     "p50_ms": 271,
     "calls": 97193,
-    "failed": 568
+    "failed": 568,
+    "example": "查看今天可以配送的海鲜品种。"
   },
   {
     "id": "food-4",
@@ -751,7 +808,8 @@
     "rate_bps": 150,
     "p50_ms": 116,
     "calls": 86329,
-    "failed": 1221
+    "failed": 1221,
+    "example": "附近有哪些时令水果可以送到家？"
   },
   {
     "id": "food-5",
@@ -764,7 +822,8 @@
     "rate_bps": 120,
     "p50_ms": 81,
     "calls": 37789,
-    "failed": 258
+    "failed": 258,
+    "example": "现在下单两杯茉莉奶茶多久能取？"
   },
   {
     "id": "food-6",
@@ -777,7 +836,8 @@
     "rate_bps": null,
     "p50_ms": 66,
     "calls": 134142,
-    "failed": 1122
+    "failed": 1122,
+    "example": "找出附近适合家庭聚餐的餐厅。"
   },
   {
     "id": "travel-1",
@@ -790,7 +850,8 @@
     "rate_bps": 75,
     "p50_ms": 205,
     "calls": 13592,
-    "failed": 117
+    "failed": 117,
+    "example": "周五晚上湖景酒店有哪些房型可订？"
   },
   {
     "id": "travel-2",
@@ -803,7 +864,8 @@
     "rate_bps": 150,
     "p50_ms": 262,
     "calls": 38161,
-    "failed": 365
+    "failed": 365,
+    "example": "推荐适合两个人的三亚周末游套餐。"
   },
   {
     "id": "travel-3",
@@ -816,7 +878,8 @@
     "rate_bps": 120,
     "p50_ms": 466,
     "calls": 67816,
-    "failed": 637
+    "failed": 637,
+    "example": "查找高新区可月租的公寓。"
   },
   {
     "id": "travel-4",
@@ -829,7 +892,8 @@
     "rate_bps": 180,
     "p50_ms": 137,
     "calls": 93729,
-    "failed": 1015
+    "failed": 1015,
+    "example": "周末山景民宿还有空房吗？"
   },
   {
     "id": "travel-5",
@@ -842,7 +906,8 @@
     "rate_bps": 225,
     "p50_ms": 310,
     "calls": 58333,
-    "failed": 490
+    "failed": 490,
+    "example": "推荐两条杭州周边一日游路线。"
   },
   {
     "id": "travel-6",
@@ -855,7 +920,8 @@
     "rate_bps": null,
     "p50_ms": 87,
     "calls": 133571,
-    "failed": 1067
+    "failed": 1067,
+    "example": "搜索适合亲子出游的京都旅行攻略。"
   },
   {
     "id": "life-1",
@@ -868,7 +934,8 @@
     "rate_bps": 250,
     "p50_ms": 290,
     "calls": 127473,
-    "failed": 1990
+    "failed": 1990,
+    "example": "今天下午还能预约两小时保洁吗？"
   },
   {
     "id": "life-2",
@@ -881,7 +948,8 @@
     "rate_bps": 250,
     "p50_ms": 363,
     "calls": 108862,
-    "failed": 333
+    "failed": 333,
+    "example": "今晚送洗的西装什么时候能送回？"
   },
   {
     "id": "life-3",
@@ -894,7 +962,8 @@
     "rate_bps": 75,
     "p50_ms": 439,
     "calls": 157276,
-    "failed": 414
+    "failed": 414,
+    "example": "这周能上门检修空调吗？"
   },
   {
     "id": "life-4",
@@ -907,7 +976,8 @@
     "rate_bps": 120,
     "p50_ms": 244,
     "calls": 41569,
-    "failed": 215
+    "failed": 215,
+    "example": "同城搬家五公里，搬十箱书大概要多少钱？"
   },
   {
     "id": "life-5",
@@ -920,7 +990,8 @@
     "rate_bps": 275,
     "p50_ms": 449,
     "calls": 52405,
-    "failed": 188
+    "failed": 188,
+    "example": "下周末可以寄养一只猫吗？"
   },
   {
     "id": "life-6",
@@ -933,7 +1004,8 @@
     "rate_bps": null,
     "p50_ms": 474,
     "calls": 148609,
-    "failed": 2050
+    "failed": 2050,
+    "example": "查找社区附近的便民服务点。"
   },
   {
     "id": "learn-1",
@@ -946,7 +1018,8 @@
     "rate_bps": 120,
     "p50_ms": 458,
     "calls": 94831,
-    "failed": 115
+    "failed": 115,
+    "example": "本月有哪些编程入门课可以报名？"
   },
   {
     "id": "learn-2",
@@ -959,7 +1032,8 @@
     "rate_bps": 75,
     "p50_ms": 84,
     "calls": 100266,
-    "failed": 206
+    "failed": 206,
+    "example": "周末可以约几节英语口语陪练？"
   },
   {
     "id": "learn-3",
@@ -972,7 +1046,8 @@
     "rate_bps": 275,
     "p50_ms": 75,
     "calls": 37402,
-    "failed": 527
+    "failed": 527,
+    "example": "自然博物馆研学活动还有多少名额？"
   },
   {
     "id": "learn-4",
@@ -985,7 +1060,8 @@
     "rate_bps": null,
     "p50_ms": 400,
     "calls": 149265,
-    "failed": 1186
+    "failed": 1186,
+    "example": "找一些适合初学者的概率论练习题。"
   },
   {
     "id": "learn-5",
@@ -998,7 +1074,8 @@
     "rate_bps": null,
     "p50_ms": 384,
     "calls": 47206,
-    "failed": 203
+    "failed": 203,
+    "example": "查找教材里讲解微积分的章节。"
   },
   {
     "id": "learn-6",
@@ -1011,7 +1088,8 @@
     "rate_bps": null,
     "p50_ms": 277,
     "calls": 42940,
-    "failed": 289
+    "failed": 289,
+    "example": "对比适合零基础的摄影课程。"
   },
   {
     "id": "design-1",
@@ -1024,7 +1102,8 @@
     "rate_bps": 150,
     "p50_ms": 245,
     "calls": 135520,
-    "failed": 97
+    "failed": 97,
+    "example": "找适用于商业海报的插画素材。"
   },
   {
     "id": "design-2",
@@ -1037,7 +1116,8 @@
     "rate_bps": 75,
     "p50_ms": 272,
     "calls": 123813,
-    "failed": 66
+    "failed": 66,
+    "example": "有哪些中文字体支持商用授权？"
   },
   {
     "id": "design-3",
@@ -1050,7 +1130,8 @@
     "rate_bps": 100,
     "p50_ms": 473,
     "calls": 133378,
-    "failed": 718
+    "failed": 718,
+    "example": "查找适合旅行宣传页的风景照片。"
   },
   {
     "id": "design-4",
@@ -1063,7 +1144,8 @@
     "rate_bps": null,
     "p50_ms": 329,
     "calls": 55981,
-    "failed": 22
+    "failed": 22,
+    "example": "为深色网站生成几组低饱和度配色。"
   },
   {
     "id": "design-5",
@@ -1076,7 +1158,8 @@
     "rate_bps": null,
     "p50_ms": 188,
     "calls": 88364,
-    "failed": 318
+    "failed": 318,
+    "example": "查找移动端按钮的尺寸规范。"
   },
   {
     "id": "design-6",
@@ -1089,7 +1172,8 @@
     "rate_bps": null,
     "p50_ms": 177,
     "calls": 121798,
-    "failed": 1512
+    "failed": 1512,
+    "example": "检查这张横版封面图的像素尺寸。"
   },
   {
     "id": "media-1",
@@ -1102,7 +1186,8 @@
     "rate_bps": 300,
     "p50_ms": 472,
     "calls": 105105,
-    "failed": 1277
+    "failed": 1277,
+    "example": "找适合产品发布会的轻快配乐。"
   },
   {
     "id": "media-2",
@@ -1115,7 +1200,8 @@
     "rate_bps": 100,
     "p50_ms": 116,
     "calls": 12550,
-    "failed": 167
+    "failed": 167,
+    "example": "查找可商用的城市夜景视频素材。"
   },
   {
     "id": "media-3",
@@ -1128,7 +1214,8 @@
     "rate_bps": null,
     "p50_ms": 450,
     "calls": 80027,
-    "failed": 737
+    "failed": 737,
+    "example": "检索带有海浪声的音频片段。"
   },
   {
     "id": "media-4",
@@ -1141,7 +1228,8 @@
     "rate_bps": null,
     "p50_ms": 339,
     "calls": 9321,
-    "failed": 27
+    "failed": 27,
+    "example": "定位访谈字幕里提到产品定价的时间点。"
   },
   {
     "id": "media-5",
@@ -1154,7 +1242,8 @@
     "rate_bps": null,
     "p50_ms": 331,
     "calls": 33285,
-    "failed": 24
+    "failed": 24,
+    "example": "查询同名电影的不同版本。"
   },
   {
     "id": "media-6",
@@ -1167,7 +1256,8 @@
     "rate_bps": null,
     "p50_ms": 308,
     "calls": 42873,
-    "failed": 123
+    "failed": 123,
+    "example": "推荐讨论人工智能创业的播客单集。"
   },
   {
     "id": "cloud-1",
@@ -1180,7 +1270,8 @@
     "rate_bps": 75,
     "p50_ms": 184,
     "calls": 95586,
-    "failed": 1023
+    "failed": 1023,
+    "example": "现在有多少可租用的 GPU 实例？"
   },
   {
     "id": "cloud-2",
@@ -1193,7 +1284,8 @@
     "rate_bps": 250,
     "p50_ms": 402,
     "calls": 146649,
-    "failed": 1340
+    "failed": 1340,
+    "example": "对象存储当前套餐还有多少容量？"
   },
   {
     "id": "cloud-3",
@@ -1206,7 +1298,8 @@
     "rate_bps": 350,
     "p50_ms": 164,
     "calls": 14582,
-    "failed": 142
+    "failed": 142,
+    "example": "查询可用的亚太边缘节点区域。"
   },
   {
     "id": "cloud-4",
@@ -1219,7 +1312,8 @@
     "rate_bps": null,
     "p50_ms": 330,
     "calls": 67931,
-    "failed": 462
+    "failed": 462,
+    "example": "查看应用集群当前的 CPU 使用率。"
   },
   {
     "id": "cloud-5",
@@ -1232,7 +1326,8 @@
     "rate_bps": null,
     "p50_ms": 418,
     "calls": 150865,
-    "failed": 1191
+    "failed": 1191,
+    "example": "列出可部署的 Python 运行时镜像版本。"
   },
   {
     "id": "cloud-6",
@@ -1245,7 +1340,8 @@
     "rate_bps": null,
     "p50_ms": 301,
     "calls": 47253,
-    "failed": 591
+    "failed": 591,
+    "example": "本月云资源用量与上月相比变化多少？"
   },
   {
     "id": "growth-1",
@@ -1258,7 +1354,8 @@
     "rate_bps": 75,
     "p50_ms": 222,
     "calls": 18237,
-    "failed": 190
+    "failed": 190,
+    "example": "本周首页广告位还有几个可订档期？"
   },
   {
     "id": "growth-2",
@@ -1271,7 +1368,8 @@
     "rate_bps": 275,
     "p50_ms": 182,
     "calls": 140248,
-    "failed": 310
+    "failed": 310,
+    "example": "查看新品发布可选的推广套餐。"
   },
   {
     "id": "growth-3",
@@ -1284,7 +1382,8 @@
     "rate_bps": null,
     "p50_ms": 87,
     "calls": 10552,
-    "failed": 47
+    "failed": 47,
+    "example": "过去一周“户外露营”的热度如何？"
   },
   {
     "id": "growth-4",
@@ -1297,7 +1396,8 @@
     "rate_bps": null,
     "p50_ms": 179,
     "calls": 155081,
-    "failed": 2445
+    "failed": 2445,
+    "example": "统计本周公开渠道提到品牌的次数。"
   },
   {
     "id": "growth-5",
@@ -1310,7 +1410,8 @@
     "rate_bps": null,
     "p50_ms": 273,
     "calls": 19248,
-    "failed": 266
+    "failed": 266,
+    "example": "汇总这周公众号文章阅读量。"
   },
   {
     "id": "growth-6",
@@ -1323,7 +1424,8 @@
     "rate_bps": null,
     "p50_ms": 299,
     "calls": 135569,
-    "failed": 1917
+    "failed": 1917,
+    "example": "计算从访问商品页到成交的转化率。"
   },
   {
     "id": "language-1",
@@ -1336,7 +1438,8 @@
     "rate_bps": 75,
     "p50_ms": 161,
     "calls": 121809,
-    "failed": 238
+    "failed": 238,
+    "example": "一份两千字的产品手册翻译需要多久？"
   },
   {
     "id": "language-2",
@@ -1349,7 +1452,8 @@
     "rate_bps": 150,
     "p50_ms": 195,
     "calls": 41459,
-    "failed": 157
+    "failed": 157,
+    "example": "这周还能约到日语会议口译吗？"
   },
   {
     "id": "language-3",
@@ -1362,7 +1466,8 @@
     "rate_bps": null,
     "p50_ms": 151,
     "calls": 56599,
-    "failed": 668
+    "failed": 668,
+    "example": "查一下英文单词 pitch 的不同用法。"
   },
   {
     "id": "language-4",
@@ -1375,7 +1480,8 @@
     "rate_bps": null,
     "p50_ms": 209,
     "calls": 23255,
-    "failed": 223
+    "failed": 223,
+    "example": "把“欢迎使用服务市场”翻译成英文。"
   },
   {
     "id": "language-5",
@@ -1388,7 +1494,8 @@
     "rate_bps": null,
     "p50_ms": 488,
     "calls": 69193,
-    "failed": 355
+    "failed": 355,
+    "example": "帮我检查这段英文邮件里的语法。"
   },
   {
     "id": "language-6",
@@ -1401,6 +1508,7 @@
     "rate_bps": null,
     "p50_ms": 333,
     "calls": 43781,
-    "failed": 154
+    "failed": 154,
+    "example": "匹配这份物流合同里的专业术语。"
   }
 ]

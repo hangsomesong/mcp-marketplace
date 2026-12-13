@@ -52,7 +52,15 @@ def publish(data):
         raise ValueError('成交费率需在 0.01% 至 100% 之间')
     if any(x['id']==d['id'] or (describe(x)['name']==d['name'] and x['category']==d['category']) for x in listings()):
         raise ValueError('标识或同类提供商已存在')
-    d.update(base=base,rate_bps=rate,tags='',local=True,sample='模拟查询完成')
+    for key,limit in [('example',120),('sample',240)]:
+        value=data.get(key,'')
+        if not isinstance(value,str) or len(value.strip())>limit:
+            raise ValueError('示例内容超出长度限制')
+        d[key]=value.strip()
+    if bool(d['example'])!=bool(d['sample']):
+        raise ValueError('请同时填写示例提问和模拟返回，或将两项留空')
+    d.update(base=base,rate_bps=rate,tags='',local=True)
+    d['sample']=d['sample'] or '模拟查询完成'
     try:
         with database() as db: db.execute('INSERT INTO listings VALUES (?,?)',(d['id'],json.dumps(d)))
     except sqlite3.IntegrityError: raise ValueError('提供商标识已存在')
@@ -64,6 +72,8 @@ def describe(d):
         x['name']=x.pop('owner')
         if x.get('billing')=='order': x.update(rate_bps=x['base'],base=None)
     x.setdefault('rate_bps',None)
+    x['example']=x.get('example') or ('请介绍一下'+x['name']+'能提供哪些服务？')
+    if x.get('sample')=='模拟查询完成': x['sample']=x['description']
     x['success']=round(100*(1-x['failed']/x['calls']),2) if x.get('calls') else None
     return x
 

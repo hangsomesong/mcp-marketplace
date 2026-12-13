@@ -34,6 +34,19 @@ class Market(unittest.TestCase):
         for category in engine.CATEGORIES:
             self.assertEqual(sum(x['category']==category for x in engine.SEEDS),6)
         self.assertFalse(any(x.get('local') for x in engine.SEEDS))
+    def test_showcase(self):
+        self.assertEqual(len({x['example'] for x in engine.SEEDS}),108)
+        for d in engine.SEEDS:
+            self.assertTrue(0<len(d['example'])<=120)
+            self.assertTrue(d['sample'])
+        data=dict(id='demo',name='示例商家',category='酒店旅行',base=7,description='酒店查询')
+        with self.assertRaises(ValueError):publish(dict(data,example='空房？'))
+        with self.assertRaises(ValueError):publish(dict(data,example='x'*121,sample='有房'))
+        publish(dict(data,example='空房？',sample='三间空房'))
+        issue(['demo'],update=True)
+        self.assertEqual(tool('get_service',dict(service_id='demo'),self.token)['example'],'空房？')
+        self.assertEqual(self.usage()['steps'],[])
+        self.assertEqual(self.invoke(service_id='demo',query='空房？')['output'],'三间空房')
     def test_token(self):
         with self.assertRaises(ValueError):tool('list_services',{})
         with self.assertRaises(ValueError):self.invoke(service_id='repo')

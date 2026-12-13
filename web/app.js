@@ -119,6 +119,9 @@ function route(){
    else a.removeAttribute('aria-current')
  })
  $('#secret').open=false
+ const demo=location.hash.match(/^#demo\/([a-z0-9_-]+)$/)
+ if(demo&&services.some(x=>x.id===demo[1]))view(demo[1],'demo')
+ else if($('#modal').open)$('#modal').close()
  window.scrollTo(0,dest==='#market'?marketScroll:0)
  if(dest==='#market'&&typeof paint==='function')paint()
 }
@@ -172,19 +175,21 @@ async function reloadCatalog(){
 function view(id,tab='buy',notice=''){
  const d=services.find(s=>s.id===id)
  modal(`<h2>${esc(d.name)}</h2><p>${d.category} · ${esc(d.description)}</p>
- <div class="tabs">${[['buy','服务价格'],['chat','会话'],['review','买家评价 ('+d.reviews.length+')']].map(([k,title])=>`<button class="${tab===k?'active':''}" data-tab="${k}">${title}</button>`).join('')}</div>
+ <div class="tabs">${[['buy','服务价格'],['demo','调用示例'],['chat','会话'],['review','买家评价 ('+d.reviews.length+')']].map(([k,title])=>`<button class="${tab===k?'active':''}" data-tab="${k}">${title}</button>`).join('')}</div>
  <div id="panel"></div><p role="status" class="accent" id="notice2">${esc(notice)}</p>`)
  $('#body').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>view(id,b.dataset.tab))
+ if(tab==='demo')return showcase(d)
  if(tab==='chat')return chat(d)
  if(tab==='review')return reviews(d)
  $('#panel').innerHTML=`<p>${d.calls?`近 7 天模拟统计　·　${volume(d)} 次调用，失败 ${d.failed} 次　·　成功率 ${success(d)}　·　响应中位数 ${speed(d)}`:"新上架，暂无统计数据。"}</p>
  <div class="offers">${d.base!=null?`<button data-mode="query">Without Pay · 查询<b>${price(d)} / 次</b></button>`:''}${d.rate_bps?`<button data-mode="order">Pay · 成交<b>${rate(d)} 佣金</b></button>`:''}</div>
- <form id="purchase"><label id="ask">查询内容<input id="question" placeholder="输入要查询的内容" maxlength="120"></label>
+ <form id="purchase"><div id="ask"><div class="row prompt-label"><label for="question">查询内容</label><button type="button" class="text accent right" id="fill">填入示例 ↙</button></div><input id="question" placeholder="输入要查询的内容" required maxlength="120"></div>
  <label id="bill">模拟成交金额（美元）<input id="amount" type="number" min="0.01" max="1000000" step="0.01" value="100"></label>
  <p id="due"></p><button class="primary" id="checkout"></button></form>
  <p>仅模拟交易，不会扣款。查询和成交分别计费，同一步只收一种费用。</p>`
  let order=false,step=crypto.randomUUID()
  const amount=$('#amount'),ask=$('#question'),buy=$('#checkout')
+ $('#fill').onclick=()=>{ask.value=d.example;ask.focus()}
  function calc(){
    const fee=order?Math.floor((Math.round(amount.valueAsNumber*100)*d.rate_bps+5000)/10000)*10:d.base
    $('#due').textContent=Number.isFinite(fee)&&fee>=0?'本次费用　'+usd(fee):'请输入有效金额'
@@ -217,6 +222,33 @@ function view(id,tab='buy',notice=''){
      else $('#notice2').textContent=msg
    }catch(err){if(buy.isConnected)$('#notice2').textContent=err.message}
    finally{buy.disabled=false}
+ }
+}
+function showcase(d){
+ const orderOnly=d.base==null
+ const prompt=orderOnly?'确认一笔 100 美元的模拟订单。':d.example
+ const output=orderOnly?'模拟成交成功':d.sample
+ const cost=orderOnly?'成交佣金 '+usd(d.rate_bps*10):'查询费用 '+price(d)
+ const headline=d.name+' · '+d.category
+ const promo=[headline,d.description,'用户提问：'+prompt,'模拟返回：'+output,cost+(d.rate_bps?' · 成交费率 '+rate(d):''),'MCP Marketplace · 模拟演示'].join('\n')
+ $('#panel').innerHTML=`<div class="showcase">
+ <div class="row"><span class="seal" style="--c:${colors[cats.indexOf(d.category)]}">${esc([...d.name][0])}</span><strong>${esc(headline)}</strong><small class="right">模拟演示</small></div>
+ <div class="demo-query">${esc(prompt)}</div>
+ <div class="demo-response"><small>模拟返回</small><strong>${esc(output)}</strong></div>
+ <div class="demo-metrics"><span>${cost}</span>${d.p50_ms?'<span>响应 P50　'+speed(d)+'</span>':''}${d.rate_bps?'<span>成交抽佣　'+rate(d)+'</span>':''}</div>
+ </div>
+ <div class="row demo-actions"><button class="primary" id="tryDemo">带入${orderOnly?'成交金额':'查询内容'} →</button><button id="copyDemo">复制宣传文案</button></div>
+ <p>预览不计费。带入后仍需手动确认，不会自动提交。</p>
+ <textarea id="promo" hidden rows="6" readonly aria-label="宣传文案"></textarea>`
+ $('#tryDemo').onclick=()=>{
+   view(d.id)
+   if(!orderOnly)$('#fill').click()
+   else $('#amount').focus()
+ }
+ const field=$('#promo'),status=$('#notice2')
+ $('#copyDemo').onclick=async()=>{
+   try{await navigator.clipboard.writeText(promo);status.textContent='宣传文案已复制'}
+   catch{field.hidden=false;field.value=promo;field.select();status.textContent='请手动复制上方文案'}
  }
 }
 function reviews(d){
@@ -269,6 +301,10 @@ function sell(){
  <label>Without Pay · 美元 / 次<input type="number" name="base" required value="0.005" step="0.001" min="0" max="10"></label></div>
  <label>Pay · 成交佣金（%）<input type="number" name="rate_bps" min="0.01" max="100" step="0.01" placeholder="不提供下单请留空"></label>
  <label>能力说明<input name="description" required maxlength="160"></label>
+ <details class="demo-editor"><summary>宣传用调用示例（选填）</summary>
+ <label>用户提问<input name="example" maxlength="120" placeholder="例如，上海到杭州还有二等座吗？"></label>
+ <label>模拟返回<textarea name="sample" rows="2" maxlength="240" placeholder="例如，3 个车次有余票，可选二等座。"></textarea></label>
+ <p>两项需同时填写。内容会在详情中公开展示，请勿包含密钥或真实订单信息。</p></details>
  <button class="primary">确认上架</button><p id="message"></p></form>`)
  $('#listing').onsubmit=async e=>{
    e.preventDefault()
