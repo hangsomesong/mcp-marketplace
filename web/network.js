@@ -35,7 +35,7 @@ function paint(t=0){
     ctx.fillStyle='#ff783e';ctx.shadowBlur=16;ctx.shadowColor='#ff6032'
     ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();ctx.shadowBlur=0
     ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.stroke()
-    ctx.fillStyle='#c4a191';ctx.font='11px monospace';ctx.fillText('UID 0'+(i+1),x-20,y+(y>0?26:-17))
+    ctx.fillStyle='#c4a191';ctx.font='11px monospace';ctx.fillText('MCP 0'+(i+1),x-20,y+(y>0?26:-17))
   })
 }
 function frame(now){

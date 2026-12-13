@@ -2,20 +2,7 @@
 import json,sys,os,webbrowser,threading
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from engine import SCHEMA,tool
-
-ROOT=Path(__file__).parent.resolve()
-TOOLS=[]
-for name,desc in [('search_products','从四个模拟货源查找男士衬衫，单价为人民币含定制，days 为最大发货天数，cotton 为最低含棉百分比。'),
-                  ('get_product_details','按 SKU 查询衬衫目录与 500 件基准价。'),
-                  ('request_quote','传入 SKU 和搜索条件，生成模拟工厂报价。')]:
-    props=SCHEMA.copy() if name!='get_product_details' else {}
-    required=[]
-    if name!='search_products':
-        props['sku']={'type':'string'}
-        required=['sku']
-    TOOLS.append(dict(name=name,description=desc,inputSchema=dict(type='object',
-                 properties=props,required=required,additionalProperties=False)))
+from engine import SCHEMA,TOOLS,tool,publish,ROOT
 
 def rpc(msg):
     if not isinstance(msg,dict) or msg.get('jsonrpc')!='2.0' or not isinstance(msg.get('method'),str):
@@ -59,12 +46,17 @@ class UI(BaseHTTPRequestHandler):
             return self.send_error(404)
         self.reply((ROOT/'web'/name).read_bytes(),{'html':'text/html','css':'text/css','js':'text/javascript','svg':'image/svg+xml'}[name.split('.')[-1]])
     def do_POST(self):
-        if self.path!='/call' or self.headers.get_content_type()!='application/json': return self.send_error(400)
+        if self.path not in ('/call','/publish') or self.headers.get_content_type()!='application/json': return self.send_error(400)
         try:
             n=int(self.headers.get('Content-Length',0))
             if not 0<n<=16384: raise ValueError('请求长度错误')
             p=json.loads(self.rfile.read(n))
             if not isinstance(p,dict): raise ValueError('参数错误')
+            if self.path=='/publish':
+                local='127.0.0.1:'+str(self.server.server_port)
+                if self.headers.get('Host') not in (local,local.replace('127.0.0.1','localhost')) or self.headers.get('Origin','http://'+self.headers['Host'])!='http://'+self.headers['Host']:
+                    return self.send_error(403)
+                return self.send(publish(p))
             self.send(tool(p.get('name'),p.get('arguments',{})))
         except ValueError as e: self.send({'error':str(e)},400)
 

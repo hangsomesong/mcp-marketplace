@@ -1,118 +1,116 @@
-"""Local miners, reference-based validators and a deterministic weight preview."""
-import json
+"""Capability marketplace. All nodes, tool results and billing are local simulations."""
+import json,re,hashlib,sqlite3,os
 from pathlib import Path
-from hashlib import sha256
 
-MINERS = json.loads((Path(__file__).parent/'data/providers.json').read_text())
-REFERENCE = json.loads((Path(__file__).parent/'data/reference.json').read_text())
-FIELDS = 'sku title color cotton price moq days logo stock'.split()
-DEFAULT = dict(quantity=500, max_price=40, days=20, cotton=100, color='白色',
-               logo=True, strategy='综合最优', fault='正常')
-STRATEGIES = {'综合最优':(.55,.25,.20), '质量优先':(1,0,0),
-              '费用优先':(.15,.85,0), '速度优先':(.15,0,.85)}
-FAULTS = ['正常','虚假低价','过期报价','节点离线','重复响应']
-SCHEMA = {k:dict(type='integer',minimum=1,maximum=n) for k,n in
-          [('quantity',100000),('max_price',10000),('days',365),('cotton',100)]}
-SCHEMA.update(logo=dict(type='boolean'))
-for key, options in [('strategy',list(STRATEGIES)),('fault',FAULTS),('color',['白色','浅蓝','不限'])]:
-    SCHEMA[key] = dict(type='string',enum=options)
-for k,v in DEFAULT.items():
-    SCHEMA[k]['default']=v
+ROOT=Path(__file__).resolve().parent
+KEYS='id category name description method tags example sample base'.split()
+SEEDS=[dict(zip(KEYS,row)) for row in json.loads((ROOT/'data/catalog.json').read_text())]
+CATEGORIES=list(dict.fromkeys(x['category'] for x in SEEDS))
+DB=os.environ.get('MARKET_DB',str(ROOT/'market.sqlite3'))
+STRATEGIES=['综合优先','最低费用','最快响应','最高质量']
+FAULTS=['正常','结果篡改','数据过期','节点离线','重复响应']
+GROUPS=['Orbit','Relay','Atlas','Nova','Echo','Pulse','Vector','Nexus']
+SCHEMA=dict(categories=CATEGORIES,strategies=STRATEGIES,faults=FAULTS)
+STRING={'type':'string','minLength':1,'maxLength':120}
+PARAMS={'service_id':STRING,'query':STRING,'strategy':{'type':'string','enum':STRATEGIES},
+        'fault':{'type':'string','enum':FAULTS}}
+TOOLS=[]
+for name,desc,props,required in [
+    ('list_services','按分类或关键词发现 MCP 服务，费用单位为 mUSD / 次。',
+     {'keyword':STRING,'category':{'type':'string','enum':CATEGORIES}},[]),
+    ('get_service','查看服务说明、样例和候选节点。',{'service_id':STRING},['service_id']),
+    ('invoke_service','模拟调用。返回固定样例和验证、费用、积分明细，不执行外部操作。',PARAMS,['service_id','query'])]:
+    TOOLS.append(dict(name=name,description=desc,inputSchema=dict(type='object',properties=props,
+                      required=required,additionalProperties=False)))
 
-def catalog(m, q):
-    items=[]
-    for row in m['items']:
-        p=dict(zip(FIELDS,row))
-        p['price']+=(-2 if q['quantity']>=1000 else 2 if q['quantity']<500 else 0)
-        p['unit']=p['price']+(p['logo'] if q['logo'] else 0)
-        items.append(p)
-    return items
+def database():
+    db=sqlite3.connect(DB)
+    db.execute('CREATE TABLE IF NOT EXISTS listings (id TEXT PRIMARY KEY, listing TEXT NOT NULL)')
+    return db
 
-def reject(p,q):
-    checks=[(p['cotton']<q['cotton'],'含棉量不足'),(q['quantity']<p['moq'],'未达起订量'),
-            (p['stock']<q['quantity'],'库存不足'),(p['days']>q['days'],'交期过长'),
-            (p['unit']>q['max_price'],'超过预算'),(q['logo'] and not p['logo'],'不支持定制'),
-            (q['color'] not in ['不限',p['color']],'颜色不符')]
-    return [msg for test,msg in checks if test]
+def listings():
+    with database() as db:
+        return [json.loads(x[0]) for x in db.execute('SELECT listing FROM listings ORDER BY rowid DESC')]+SEEDS
 
-def miner(m,q):
-    items=catalog(m,q)
-    age=m['age']
-    if m['uid']==1:
-        fault=q['fault']
-        if fault=='虚假低价':
-            items[0].update(price=1,unit=1+int(q['logo'])*2)
-        if fault=='过期报价': age=48
-        if fault=='节点离线': items=[]
-        if fault=='重复响应': items*=2
-    return items,age
+def publish(data):
+    fields=dict(id=40,category=20,name=32,description=160,method=48,example=80,sample=160,owner=32)
+    if not isinstance(data,dict) or any(type(data.get(k))!=str or not 0<len(data[k].strip())<=n for k,n in fields.items()):
+        raise ValueError('请完整填写服务信息')
+    d={k:data[k].strip() for k in fields}
+    if not all(re.fullmatch('[a-z][a-z0-9_-]+',d[k]) for k in ('id','method')):
+        raise ValueError('标识和工具名须以小写字母开头，至少两位，仅含小写字母、数字、下划线或短横线')
+    if d['category'] not in CATEGORIES or type(data.get('base'))!=int or not 0<=data['base']<=10000:
+        raise ValueError('分类或价格无效')
+    if d['id'] in [x['id'] for x in SEEDS]: raise ValueError('服务标识已存在')
+    d.update(base=data['base'],tags='',local=True)
+    try:
+        with database() as db: db.execute('INSERT INTO listings VALUES (?,?)',(d['id'],json.dumps(d)))
+    except sqlite3.IntegrityError: raise ValueError('服务标识已存在')
+    return describe(d)
 
-def validate(m,q):
-    items,age=miner(m,q)
-    ref={p['sku']:p for p in catalog({'items':REFERENCE[str(m['uid'])]},q)}
-    seen=set()
-    bad=[]
-    for p in items:
-        if p['sku'] in seen: bad.append('重复 SKU')
-        seen.add(p['sku'])
-        if p!=ref.get(p['sku']): bad.append('报价与参考目录不符')
-    if age>=24: bad.append('报价已过期')
-    if not items: bad.append('无响应')
-    hit=[dict(p,reasons=reject(p,q)) for p in items]
-    matched=sum(not p['reasons'] for p in hit)
-    metrics=[sum(p==ref.get(p['sku']) for p in items)/max(1,len(items)),
-             matched/max(1,len(items)),max(0,1-age/24),m['uptime']/100,max(0,1-m['ms']/1500)]
-    score=round(100*sum(w*x for w,x in zip([.4,.25,.15,.1,.1],metrics)),2) if not bad and matched else 0
-    route=round(sum(w*x for w,x in zip(STRATEGIES[q['strategy']],
-                       [score,100*(1-m['fee']/25),100*metrics[-1]])),2) if score else 0
-    return dict(**{k:v for k,v in m.items() if k not in ('items','age')},age=age,
-                metrics=[round(x*100,2) for x in metrics],score=score,route=route,
-                bad=list(dict.fromkeys(bad)),matched=matched,items=hit)
+def describe(d):
+    # Stable distinct mock metrics, independent of list position.
+    h=hashlib.sha256(d['id'].encode()).digest()
+    nodes=[]
+    for i in range(1 if d.get('local') else 3):
+        fee=d['base']+[0,4,2][i]
+        ms=[280,60,160][i]+h[i]%90
+        uptime=[98,99,99.7][i]
+        age=[8,4,1][i]
+        quality=round(.5*(uptime)+.3*(100-age*2)+.2*(100-ms/10),2)
+        nodes.append(dict(uid=i+1,owner=d.get('owner',GROUPS[(h[4]+i)%len(GROUPS)]),ms=ms,
+                          fee=fee,uptime=uptime,age=age,quality=quality))
+    return dict(**d,nodes=nodes,simulation=True)
 
-def search(params):
-    if not isinstance(params,dict): raise ValueError('参数应为对象')
-    q={**DEFAULT,**params}
-    for k,x in q.items():
-        spec=SCHEMA.get(k)
-        if not spec or type(x)!=type(DEFAULT[k]) or ('enum' in spec and x not in spec['enum']) or (
-                'maximum' in spec and not 1<=x<=spec['maximum']):
-            raise ValueError('参数无效 '+k)
-    nodes=sorted([validate(m,q) for m in MINERS],key=lambda n:-n['route'])
-    total=sum(n['score'] for n in nodes)
-    # Largest remainder method keeps the pool exactly at 10,000 hundredths.
-    units=[round(n['score']*100) for n in nodes]
-    pool=sum(units)
-    portions=[divmod(u*10000,pool) if pool else (0,0) for u in units]
-    priority=sorted(range(len(nodes)),key=lambda i:(-portions[i][1],nodes[i]['uid']))
-    bonus=set(priority[:10000-sum(x[0] for x in portions)]) if pool else set()
-    offers=[]
-    for i,n in enumerate(nodes):
-        n['weight']=round(n['score']/total,8) if total else 0
-        n['reward']=(portions[i][0]+int(i in bonus))/100
-        n['service']=n['fee']*.8 if n['score'] and n==nodes[0] else 0
-        if n['score']:
-            offers.extend(dict(p,uid=n['uid'],name=n['name'],city=n['city'],total=p['unit']*q['quantity'])
-                          for p in sorted(n['items'],key=lambda x:x['unit']) if not p['reasons'])
-    fee=nodes[0]['fee'] if offers else 0
-    data=dict(query=q,nodes=nodes,offers=offers,fee=fee,platform=round(fee*.2,2),
-              weights={str(n['uid']):n['weight'] for n in nodes},simulation=True)
-    data['digest']=sha256(json.dumps(data,sort_keys=True).encode()).hexdigest()
-    return data
+def invoke(service,args):
+    strategy=args.get('strategy',STRATEGIES[0])
+    fault=args.get('fault',FAULTS[0])
+    nodes=service['nodes']
+    for n in nodes:
+        responses=[service['sample']]
+        if n['uid']==1:
+            if fault=='结果篡改': responses=['invalid:'+service['sample']]
+            if fault=='数据过期': n['age']=48
+            if fault=='节点离线': responses=[]
+            if fault=='重复响应': responses*=2
+        reason=('节点离线' if not responses else '重复响应' if len(responses)>1 else
+                '结果篡改' if responses[0]!=service['sample'] else '数据过期' if n['age']>=24 else '')
+        n['status']=reason or '通过'
+        if reason: n['quality']=0
+        efficiency=max(0,100-n['ms']/10)
+        cost=1000/(10+n['fee'])
+        n['score']=round([.55*n['quality']+.25*cost+.2*efficiency,-n['fee'], -n['ms'],n['quality']][STRATEGIES.index(strategy)],3)
+    valid=[n for n in nodes if n['quality']]
+    top=max(valid,key=lambda n:n['score']) if valid else None
+    total=sum(n['quality'] for n in valid)
+    fee=top['fee'] if top else 0
+    remaining=10000
+    for n in nodes:
+        n['weight']=round(n['quality']/total,8) if total else 0
+        cents=remaining if valid and n is valid[-1] else round(10000*n['weight'])
+        remaining-=cents
+        n['points']=cents/100
+        n['income']=round(.8*fee,2) if n is top else 0
+    result=dict(service_id=service['id'],query=args['query'],strategy=strategy,fault=fault,
+                selected=top,fee=fee,platform=round(.2*fee,2),nodes=nodes,simulation=True,
+                output=service['sample'] if top else None)
+    result['digest']=hashlib.sha256(json.dumps(result,sort_keys=True).encode()).hexdigest()
+    return result
 
 def tool(name,args):
-    if not isinstance(args,dict): raise ValueError('参数应为对象')
-    if name=='search_products': return search(args)
-    args=args.copy()
-    sku=args.pop('sku',None)
-    if name=='get_product_details' and not args:
-        for m in MINERS:
-            for row in m['items']:
-                if row[0]==sku:
-                    return dict(simulation=True,provider=m['name'],base_quantity=500,**dict(zip(FIELDS,row)))
-    if name=='request_quote':
-        data=search(args)
-        for p in data['offers']:
-            if p['sku']==sku:
-                return dict(simulation=True,offer=p,query=data['query'],currency='CNY',
-                            basis='工厂参考价，不含运税，待供应商确认',digest=data['digest'])
-    raise ValueError('未找到工具或符合条件的 SKU')
+    definition=next((t for t in TOOLS if t['name']==name),None)
+    if not definition or not isinstance(args,dict): raise ValueError('工具或参数错误')
+    schema=definition['inputSchema']
+    if not set(schema['required'])<=args.keys(): raise ValueError('缺少必填参数')
+    for k,v in args.items():
+        p=schema['properties'].get(k)
+        if not p or type(v)!=str or not v.strip() or len(v)>120 or ('enum' in p and v not in p['enum']):
+            raise ValueError('无效参数 '+k)
+    if name=='list_services':
+        keyword=args.get('keyword','').lower().strip()
+        return dict(simulation=True,services=[describe(d) for d in listings()
+                    if d['category']==args.get('category',d['category']) and
+                    keyword in ' '.join(str(x) for x in d.values()).lower()])
+    d=next((x for x in listings() if x['id']==args['service_id']),None)
+    if not d: raise ValueError('服务不存在')
+    return describe(d) if name=='get_service' else invoke(describe(d),args)
