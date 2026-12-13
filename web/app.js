@@ -30,6 +30,7 @@ let cfg,services,cats,category=0,timer,selected,accessConfig=null
 const price=x=>x.base==null?'—':usd(x.base)
 const rate=x=>x.rate_bps?(x.rate_bps/100)+'%':'—'
 const speed=x=>x.p50_ms?x.p50_ms+' ms':'—'
+const accuracy=x=>x.accuracy!=null?x.accuracy.toFixed(2)+'%':'—'
 const success=x=>x.success!=null?x.success.toFixed(2)+'%':'—'
 const volume=x=>x.calls?x.calls.toLocaleString('en-US'):'—'
 function toast(msg){$('#toast').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',2600)}
@@ -101,6 +102,10 @@ async function init(){
    if(clear)reset()
  })
  render()
+ setInterval(()=>{
+   if(!document.hidden&&!$('#modal').open&&!$('#market').hidden)
+     reloadCatalog().catch(()=>{}) // keep the last complete snapshot offline
+ },60000)
  window.addEventListener('hashchange',route);route()
 }
 // ready
@@ -134,8 +139,9 @@ function render(){
  [x.name,x.id,x.tags,x.description,x.category].join(' ').toLowerCase().includes(term))
  const order=$('#sort').selectedIndex
  if(order){
-   const key=['','base','rate_bps','p50_ms','success','calls','rating'][order]
-   data.sort((a,b)=>a[key]==null?Number(b[key]!=null):b[key]==null?-1:(a[key]-b[key])*(order<4?1:-1))
+   const key=['','base','rate_bps','p50_ms','success','calls','rating','accuracy'][order]
+   if(order===8)data.sort((a,b)=>(b.validation?.points??-1)-(a.validation?.points??-1))
+   else data.sort((a,b)=>a[key]==null?Number(b[key]!=null):b[key]==null?-1:(a[key]-b[key])*(order<4?1:-1))
  }
  const filter=JSON.stringify([term,category,order,$('#cost').selectedIndex])
  if(filter!==lastFilter){page=1;lastFilter=filter}
@@ -146,15 +152,15 @@ function render(){
  const mine=services.filter(x=>x.local)
  $('#listedCount').textContent='上架的服务 · '+mine.length
  $('#mine').innerHTML=mine.map(x=>entry(x,'已上架')).join('')||'<div class="empty">还没有上架服务。<button class="text accent" data-add="1">上架第一个服务 →</button></div>'
- const cols=['Without Pay','Pay','响应 P50','成功率','调用量']
+ const cols=['Without Pay','Pay','响应 P50','任务正确率','服务成功率','调用量']
  const head=`<div class="provider headings"><span>提供商 / 买家评分</span>${cols.map(c=>'<span>'+c+'</span>').join('')}<span>操作</span></div>`
  $('#results').innerHTML=data.length?head+data.slice((page-1)*size,page*size).map(x=>{
    const i=cats.indexOf(x.category),on=selected.has(x.id)
-   const metrics=[price(x)+(x.base?' / 次':''),rate(x),speed(x),success(x),volume(x)]
+   const metrics=[price(x)+(x.base?' / 次':''),rate(x),speed(x),accuracy(x),success(x),volume(x)]
    return `<div class="provider">
    <button class="identity text" data-view="${x.id}"><span class="seal" style="--c:${colors[i]}">${esc([...x.name][0])}</span>
    <span class="company"><strong>${esc(x.name)}</strong><small>${category?'':x.category+' · '}${x.rating?'<em>★ '+x.rating.toFixed(1)+'</em> ('+x.reviews.length+')':'暂无评价'}</small></span></button>
-   ${metrics.map((v,j)=>`<span class="value v${j}"><small>${cols[j]}</small>${v}</span>`).join('')}
+   ${metrics.map((v,j)=>`<span class="value v${j}${j===3&&x.validation&&!x.validation.qualified?' low':''}"><small>${cols[j]}</small>${v}</span>`).join('')}
    <div class="operations"><button class="talk" data-chat="${x.id}" title="与${esc(x.name)}会话" aria-label="与${esc(x.name)}会话"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 14a4 4 0 0 1-4 4h-6l-6 3V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4Z"/><path d="M8 9h8M8 13h5"/></svg></button><button class="pick ${on?'on':''}" aria-pressed="${on}" data-pick="${x.id}">${on?'✓ 已选':'＋ 选择'}</button></div></div>`
  }).join(''):'<div class="empty">暂无匹配的提供商。<button class="text accent" data-reset="1">重置筛选</button></div>'
  scope()
@@ -181,7 +187,16 @@ function view(id,tab='buy',notice=''){
  if(tab==='demo')return showcase(d)
  if(tab==='chat')return chat(d)
  if(tab==='review')return reviews(d)
- $('#panel').innerHTML=`<p>${d.calls?`近 7 天模拟统计　·　${volume(d)} 次调用，失败 ${d.failed} 次　·　成功率 ${success(d)}　·　响应中位数 ${speed(d)}`:"新上架，暂无统计数据。"}</p>
+ const m=d.validation
+ $('#panel').innerHTML=`${m?`
+ <p>任务正确率 <b>${accuracy(d)}</b>　·　服务成功率 <b>${success(d)}</b></p>
+ <details class="checks"><summary>本地模拟抽测 · ${m.points.toFixed(2)} / 65 分 · ${m.qualified?'正确率达标':'未达标，本轮权重为零'}</summary>
+ <p>${new Date(m.checked*1000).toLocaleString()} · 随机区间检索 · 每 5 分钟一轮</p>
+ <p>任务正确率（40 分）　答对 ${m.correct} / 有效返回 ${m.completed}<br>
+ 服务成功率（25 分）　有效返回 ${m.completed} / 请求 ${m.requests}</p>
+ <p>答错计入有效返回，超时或格式错误计入失败。正确率达到 95% 才能参与分配。同类模拟权重为 ${(m.weight*100).toFixed(2)}%。</p>
+ <p>仅测试模拟数据检索，不代表真实业务准确性。</p></details>`:'<p>暂无抽测数据</p>'}
+ ${d.calls?`<p>近 7 天模拟调用 ${volume(d)} 次　·　响应中位数 ${speed(d)}</p>`:''}
  <div class="offers">${d.base!=null?`<button data-mode="query">Without Pay · 查询<b>${price(d)} / 次</b></button>`:''}${d.rate_bps?`<button data-mode="order">Pay · 成交<b>${rate(d)} 佣金</b></button>`:''}</div>
  <form id="purchase"><div id="ask"><div class="row prompt-label"><label for="question">查询内容</label><button type="button" class="text accent right" id="fill">填入示例 ↙</button></div><input id="question" placeholder="输入要查询的内容" required maxlength="120"></div>
  <label id="bill">模拟成交金额（美元）<input id="amount" type="number" min="0.01" max="1000000" step="0.01" value="100"></label>
@@ -284,9 +299,9 @@ function chat(d){
    if(!q)return
    const n=Number(q.match(/\d+(?:\.\d+)?/)?.[0]||1)
    const prev=messages.at(-1)?.[0]||''
-   const what=/下单|佣金|订单|成交|查询|次|速度|响应|成功率|调用量/.test(q)?q:prev+' '+q
+   const what=/下单|佣金|订单|成交|查询|次|速度|响应|正确率|成功率|调用量/.test(q)?q:prev+' '+q
    let a=d.description
-   if(/速度|响应|成功率|调用量/.test(what))a=d.calls?`近 7 天模拟调用 ${volume(d)} 次，响应中位数 ${speed(d)}，成功率 ${success(d)}。`:'暂时没有性能数据。'
+   if(/速度|响应|正确率|成功率|调用量/.test(what))a=d.calls?`近 7 天模拟调用 ${volume(d)} 次，响应中位数 ${speed(d)}。本轮模拟抽测的任务正确率为 ${accuracy(d)}，服务成功率为 ${success(d)}。`:'暂时没有性能数据。'
    else if(/下单|佣金|订单|成交/.test(what))a=d.rate_bps?`成交抽佣 ${rate(d)}。`+(/\d/.test(q)?`成交 ${n} 美元的佣金约为 ${usd(Math.floor((Math.round(n*100)*d.rate_bps+5000)/10000)*10)}。`:''):'该提供商不支持下单。'
    else if(/查询|价格|钱|次|费用|收费/.test(what))a=d.base==null?'不支持单次查询。':`查询单价 ${price(d)}，${Math.floor(n)} 次合计 ${usd(d.base*Math.floor(n))}。`+(d.rate_bps?'成交抽佣 '+rate(d)+'。':'')
    messages.push([q,a]);messages=messages.slice(-50);localStorage.setItem(key,JSON.stringify(messages));input.value='';paint()

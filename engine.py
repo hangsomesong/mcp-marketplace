@@ -32,11 +32,15 @@ def database():
     db.execute('CREATE TABLE IF NOT EXISTS token_owner (key TEXT PRIMARY KEY, buyer TEXT)')
     db.execute('CREATE TABLE IF NOT EXISTS buyers (buyer TEXT,provider TEXT,PRIMARY KEY(buyer,provider))')
     db.execute('CREATE TABLE IF NOT EXISTS reviews (buyer TEXT,provider TEXT,stars INTEGER,comment TEXT,PRIMARY KEY(buyer,provider))')
+    db.execute('CREATE TABLE IF NOT EXISTS validation (slot INTEGER PRIMARY KEY, snapshot TEXT)')
     return db
 
 def listings():
     with database() as db:
-        return [json.loads(x[0]) for x in db.execute('SELECT listing FROM listings ORDER BY rowid DESC')]+SEEDS
+        row = db.execute('SELECT snapshot FROM validation WHERE slot=1').fetchone()
+        snapshot = json.loads(row[0]) if row else {}
+        local = [json.loads(x[0]) for x in db.execute('SELECT listing FROM listings ORDER BY rowid DESC')]
+        return local + [dict(d, validation=snapshot.get(d['id'])) for d in SEEDS]
 
 def publish(data):
     fields=dict(id=40,category=20,name=32,description=160)
@@ -74,7 +78,9 @@ def describe(d):
     x.setdefault('rate_bps',None)
     x['example']=x.get('example') or ('请介绍一下'+x['name']+'能提供哪些服务？')
     if x.get('sample')=='模拟查询完成': x['sample']=x['description']
-    x['success']=round(100*(1-x['failed']/x['calls']),2) if x.get('calls') else None
+    metrics = x.get('validation') or {}
+    x['success'] = metrics.get('success')
+    x['accuracy'] = metrics.get('accuracy')
     return x
 
 def catalog(buyer):
@@ -172,7 +178,7 @@ def execute(name,args,token='',buyer=None):
         if name=='list_services':
             kw=args.get('keyword','').strip().lower()
             return dict(services=[x for x in available if x['category']==args.get('category',x['category'])
-                        and kw in ' '.join(map(str,x.values())).lower()])
+                        and kw in ' '.join(str(x.get(k,'')) for k in ('name','id','description','category','tags','example','sample')).lower()])
         item=next((x for x in available if x['id']==args['service_id']),None)
         if not item: raise ValueError('该服务未授权或不存在')
         if name=='get_service': return item

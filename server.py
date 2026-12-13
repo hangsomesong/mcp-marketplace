@@ -102,6 +102,9 @@ if __name__=='__main__':
     else:
         port=int(os.environ.get('PORT','8765'))
         with ThreadingHTTPServer(('127.0.0.1',port),UI) as server:
+            import validator
+            validator.refresh()
+            threading.Thread(target=validator.periodic, daemon=True).start()
             url='http://127.0.0.1:'+str(port)
             print(url,flush=True)
             if '--open' in sys.argv: threading.Timer(.4,webbrowser.open,args=(url,)).start()
