@@ -4,6 +4,16 @@
 
 参赛成员：
 
+## Bittensor · Build a Subnet
+
+[子网提案](SUBNET.md) · [六页路演 PPT](MCP-Marketplace.pptx) · [现场演示](DEMO.md) · [实验结果](RESULTS.txt)
+
+同一项比价任务中，执行者可以选择不同的库存与运费查询顺序。验证者独立核验最低可行总价和调用记录。正确率达到 95% 的策略按平均分分享模拟权重。
+
+运行 `python3 subnet_lab.py --sweep` 可复现实验。在独立的 200 道合成题中，两种策略都答对全部题目。利用标价提前排除不可能胜出的商户后，每题平均模拟查询费从 0.02301 美元降至 0.01122 美元，降幅 51.24%。
+
+市场 MVP 和子网实验可分别运行。实验采用本地算法模拟竞争，尚未连接 Bittensor 测试网，也不发放链上奖励。
+
 ## 运行
 
 Python 3.9+，无需安装第三方依赖。可双击 start.command 或在项目目录执行
@@ -67,7 +77,7 @@ python3 server.py --open
 
 MCP stdio 协议版本 2025-06-18。另有本机 HTTP POST /call，使用 Authorization Bearer 请求头，正文同上。/call 是本地 JSON 接口。仅限受信任的单用户本机环境，能访问本机管理页面的人可以重新签发 Token。数据库 market.sqlite3 只存凭据摘要、授权、模拟回执、本机上架条目及购买和评价记录。禁止上传数据库或客户端配置。
 
-所有服务返回固定样例。下单确认仅用于模拟成交，未接入真实支付、第三方 MCP、训练框架或链上网络。原 Bittensor 机制演示已从应用移除。仓库中的 MCP-Marketplace.pptx 是旧版路演材料，当前演示请使用 [新版讲稿](DEMO.md)。
+所有服务返回固定样例。下单确认仅用于模拟成交，未接入真实支付、第三方 MCP、训练框架或链上网络。
 
 ```sh
 python3 -m unittest discover -s tests -v
